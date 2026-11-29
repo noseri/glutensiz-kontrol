@@ -10,7 +10,29 @@ from ortak import U, A, SITE, DLG, check, bitir, tarayici, telefon, ara, axe_ihl
 GORUNUR = """s => { const e = document.querySelector(s); if (!e) return false;
   const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.width > 0 && r.bottom > 0 && r.top < innerHeight; }"""
 
+# sayfanın en altında "Yeni arama"nın altında kalan yazı, düğme ya da simge (imza dahil)
+USTUNE = """() => {
+  const y = document.querySelector('#yeni'), f = y.getBoundingClientRect();
+  if (getComputedStyle(y).display === 'none') return ['"Yeni arama" görünmüyor'];
+  const bulunan = [];
+  for (const el of document.querySelectorAll('body *')){
+    if (el.closest('#yeni, #toast, dialog')) continue;
+    if (el.checkVisibility && !el.checkVisibility({visibilityProperty: true})) continue;  // kapalı bölümün içi, gizli öğe
+    const ad = el.tagName.toUpperCase();
+    const dolu = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || ['IMG', 'SVG', 'BUTTON', 'INPUT', 'A', 'SUMMARY'].includes(ad);
+    if (!dolu) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top)
+      bulunan.push(ad.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '') + ' «' + el.textContent.trim().slice(0, 24) + '»');
+  }
+  return bulunan;
+}"""
+IMZA = "(() => { const a = document.querySelector('.sig').getBoundingClientRect(), b = document.querySelector('#yeni').getBoundingClientRect(); return [a.top, a.bottom, b.top]; })()"
+
 async def gorunur(pg, s): return await pg.evaluate(GORUNUR, s)
+async def sonda_ustune(pg):  # sayfanın en altına in, "Yeni arama"nın altında kalanları say
+    await pg.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); await pg.wait_for_timeout(350)
+    return await pg.evaluate(USTUNE)
 async def durum(pg): return (await pg.evaluate('history.state')) or {}
 async def adim(pg): return await pg.evaluate('history.length')
 async def ana_mi(pg):  # ana sayfa: arama boş, kategori ızgarası var, ← gizli
@@ -100,9 +122,27 @@ async def main():
         check('ana sayfa aşağı kaydırılınca "Yeni arama" görünür', await gorunur(pg, '#yeni'))
         await pg.evaluate('scrollTo(0, 0)'); await pg.wait_for_timeout(300)
         check('ana sayfanın başında gizli', not await gorunur(pg, '#yeni'))
-        await pg.evaluate('scrollTo(0, document.body.scrollHeight)'); await pg.wait_for_timeout(300)
-        o = await pg.evaluate("(() => { const k = [...document.querySelectorAll('main > *')].pop().getBoundingClientRect(), y = document.querySelector('#yeni').getBoundingClientRect(); return [k.bottom, y.top]; })()")
-        check('sayfanın sonu "Yeni arama"nın altında kalmaz', o[0] <= o[1], o)
+        u = await sonda_ustune(pg)
+        check('ana sayfanın en altında "Yeni arama" hiçbir yazının üstüne binmez', u == [], u)
+        i = await pg.evaluate(IMZA)
+        check('imza ("Sevdiğime, değerle.") tamamen görünür, düğmenin üstünde', i[0] >= 0 and i[1] <= i[2] - 8, i)
+        await ara(pg, 'pinar'); await bitti(pg)
+        u = await sonda_ustune(pg)
+        check('arama sonuçlarının en altında da binmez', u == [], u)
+        await ekran(pg, 'gezinti_sayfa_sonu')
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        await pg.locator('main .grid .cat').nth(2).click(); await pg.wait_for_timeout(400)
+        u = await sonda_ustune(pg)
+        check('kategori sayfasının en altında da binmez', u == [], u)
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        for w, h in ((375, 667), (430, 932)):
+            await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(250)
+            u1 = await sonda_ustune(pg)
+            await ara(pg, 'pinar'); await bitti(pg)
+            u2 = await sonda_ustune(pg)
+            await pg.click('#geri'); await pg.wait_for_timeout(400)
+            check(f'{w}×{h} ekranda da sayfa sonunda binmez (ana sayfa, arama)', u1 == [] and u2 == [], (u1, u2))
+        await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(250)
 
         # ---- D) uygulamaya dönüş
         await pg.evaluate('scrollTo(0, 0)')
@@ -128,6 +168,10 @@ async def main():
         v = await axe_ihlal(pd, '#bar'); v2 = await axe_ihlal(pd, '#yeni')
         check('koyu temada ← ve "Yeni arama" okunur', not v and not v2, (v, v2))
         await ekran(pd, 'gezinti_koyu')
+        await pd.click('#geri'); await pd.wait_for_timeout(400)
+        u = await sonda_ustune(pd)
+        check('koyu temada sayfa sonunda imzanın üstüne binmez', u == [], u)
+        await ekran(pd, 'gezinti_koyu_son')
         await pd.context.close()
 
         # ---- E) ana ekrandan açılan uygulama yeniden başlatılırsa (iPhone arka planda kapatabilir)

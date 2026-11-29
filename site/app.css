@@ -155,7 +155,7 @@ details.fold[open] summary::after{content:"–"}
 .chg li{margin:3px 0}
 .loading{padding:40px 0;color:var(--mut);text-align:center;min-height:100vh}
 .moved{margin:2px 0 12px}
-.sig{margin:8px 0 calc(28px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--mut);letter-spacing:.01em}
+.sig{margin:8px 0 calc(80px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--mut);letter-spacing:.01em}
 .rep{display:flex;align-items:center;gap:10px;margin:0 16px 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:13.5px;line-height:1.4;text-decoration:none}
 .rep:hover{border-color:var(--mut)}.rep svg{width:17px;height:17px;flex:none;color:var(--mut)}.rep span{flex:1}.rep .rs{color:var(--mut)}
 .foot{margin-top:28px;font-size:12.5px;color:var(--mut);line-height:1.55}
@@ -312,11 +312,11 @@ html.modal{overflow:hidden}
 #geri:active{background:var(--soft)}
 body.icerde #geri{display:grid}
 body.icerde .search > svg{visibility:hidden}
-/* "Yeni arama": arama ve kategori sayfasında, ana sayfa kaydırılınca sağ altta (markette tek elle başparmağın ulaştığı yer); yazarken gizli */
+/* "Yeni arama": arama ve kategori sayfasında, ana sayfa kaydırılınca sağ altta (markette tek elle başparmağın ulaştığı yer); yazarken gizli.
+   Sayfa sonuna inildiğinde hiçbir şeyin üstüne binmesin diye imzanın (.sig) alt boşluğu düğmenin yüksekliği kadardır. */
 #yeni{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:19;display:none;align-items:center;gap:8px;height:50px;padding:0 20px 0 16px;border:0;border-radius:25px;background:var(--ink);color:var(--bg);font:inherit;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:0 6px 22px rgba(0,0,0,.22);cursor:pointer;-webkit-tap-highlight-color:transparent}
 #yeni svg{width:19px;height:19px;flex:none}
 #yeni:active{transform:scale(.97)}
 body:is(.icerde,.asagi):not(.yaziyor) #yeni{display:inline-flex}
 body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
-main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 
