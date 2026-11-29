@@ -29,7 +29,46 @@ USTUNE = """() => {
 }"""
 IMZA = "(() => { const a = document.querySelector('.sig').getBoundingClientRect(), b = document.querySelector('#yeni').getBoundingClientRect(); return [a.top, a.bottom, b.top]; })()"
 
+# her karede adim px, sure ms boyunca kaydır (parmakla kaydırma gibi); arada daraldı mı, sonunda ne durumda?
+KAYDIR = """async ([adim, sure]) => {
+  const b = document.querySelector('#yeni'), t0 = performance.now(); let oldu = false;
+  await new Promise(r => { const f = () => { scrollBy(0, adim); if (b.classList.contains('dar')) oldu = true;
+    performance.now() - t0 < sure ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); });
+  const k = b.getBoundingClientRect();
+  return {dar: b.classList.contains('dar'), oldu, w: Math.round(k.width), h: Math.round(k.height)};
+}"""
+# bütün ekranları gez: her birinin en altında "Yeni arama"nın altında bir şey kalıyor mu?
+TARA = """async (sorgular) => {
+  const ustune = """ + USTUNE + """;
+  const bekle = ms => new Promise(r => setTimeout(r, ms)), kusur = []; let n = 0;
+  const dene = async ad => { n++; window.scrollTo(0, document.documentElement.scrollHeight); await bekle(150);
+    const u = ustune(); if (u.length) kusur.push(ad + ': ' + u.join(' | ')); };
+  document.activeElement && document.activeElement.blur();
+  const sekmeler = [...document.querySelectorAll('#tabs [data-dom]')].map(b => b.dataset.dom);
+  for (const d of sekmeler){ pickDom(d); await bekle(80); await dene('ana sayfa · ' + d); }
+  pickDom(sekmeler[0]); await bekle(80);
+  for (const k of [...document.querySelectorAll('[data-tpt]')].map(b => b.dataset.tpt)){
+    const b = document.querySelector('[data-tpt="' + k + '"]'); if (b){ b.click(); await bekle(80); await dene('tepkiler · ' + k); } }
+  document.querySelectorAll('main details').forEach(x => x.open = true); await bekle(80); await dene('ana sayfa · bütün bölümler açık');
+  for (const id of Object.keys(CAT)){ history.replaceState(null, '', '#k-' + id); route(); await dene('kategori · ' + id); }
+  history.replaceState(null, '', location.pathname + location.search); route();
+  for (const q of sorgular){ qi.value = q; qi.dispatchEvent(new Event('input')); await bekle(260); await dene('arama · ' + q); }
+  qi.value = ''; qi.dispatchEvent(new Event('input')); await bekle(260);
+  return {n, kusur};
+}"""
+SORGULAR = ['pinar', 'ülker', 'un', 'şampuan', 'krem', 'eti', 'zzqxw']
+# eklenen satır nerede: üstteki çubuğun ve alttaki düğme/bildirimin arasında mı?
+OLC = """(() => {
+  const r = document.querySelector('.new[id^="us-"]'); if (!r) return null;
+  const a = r.getBoundingClientRect(), bar = document.querySelector('#bar').getBoundingClientRect();
+  const y = document.querySelector('#yeni'), t = document.querySelector('#toast');
+  const alt = Math.min(getComputedStyle(y).display === 'none' ? innerHeight : y.getBoundingClientRect().top,
+                       t.classList.contains('on') ? t.getBoundingClientRect().top : innerHeight);
+  return [Math.round(a.top), Math.round(a.bottom), Math.round(bar.bottom), Math.round(alt)];
+})()"""
+
 async def gorunur(pg, s): return await pg.evaluate(GORUNUR, s)
+async def genislik(pg): return await pg.evaluate("Math.round(document.querySelector('#yeni').getBoundingClientRect().width)")
 async def sonda_ustune(pg):  # sayfanın en altına in, "Yeni arama"nın altında kalanları say
     await pg.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); await pg.wait_for_timeout(350)
     return await pg.evaluate(USTUNE)
@@ -144,6 +183,44 @@ async def main():
             check(f'{w}×{h} ekranda da sayfa sonunda binmez (ana sayfa, arama)', u1 == [] and u2 == [], (u1, u2))
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(250)
 
+        # ---- C2) esneyen "Yeni arama": kaydırırken yalnızca simge, durunca / yavaşlayınca yazı
+        await pg.evaluate('document.activeElement.blur()')
+        await pg.evaluate('scrollTo(0, 500)'); await pg.wait_for_timeout(500)
+        w0 = await genislik(pg)
+        check('dururken simge ve yazı birlikte', w0 >= 130, w0)
+        k = await pg.evaluate(KAYDIR, [28, 700])
+        check('hızla aşağı kaydırırken yalnızca simge (50 px yuvarlak)', k['dar'] and abs(k['w'] - k['h']) <= 1 and k['h'] >= 44, k)
+        check('daralmışken de adı "Yeni arama" (ekran okuyucu)', await pg.get_by_role('button', name='Yeni arama').count() == 1)
+        await pg.wait_for_timeout(500)
+        check('durunca yazı geri gelir', not await pg.evaluate("document.querySelector('#yeni').classList.contains('dar')") and await genislik(pg) >= 130, await genislik(pg))
+        k = await pg.evaluate(KAYDIR, [1, 800])
+        check('yavaşça aşağı kaydırırken açık kalır', not k['oldu'], k)
+        k = await pg.evaluate(KAYDIR, [-6, 800])
+        check('yavaşça yukarı çıkarken açık kalır', not k['oldu'], k)
+        k = await pg.evaluate(KAYDIR, [-30, 400])
+        check('hızla yukarı kaydırırken daralır', k['dar'], k)
+        await pg.wait_for_timeout(450)
+        k = await pg.evaluate(KAYDIR, [28, 400]); k2 = await pg.evaluate(KAYDIR, [2, 700])
+        check('hızlı kaydırma yavaşlayınca (durmadan) yazı geri gelir', k['dar'] and not k2['dar'] and k2['w'] >= 130, (k, k2))
+        await pg.evaluate('scrollTo(0, 3000)'); await pg.wait_for_timeout(400)
+        j = await pg.evaluate("""async () => { const kare = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          scrollTo(0, 0); await kare(); scrollTo(0, 2600); await kare(); return document.querySelector('#yeni').classList.contains('dar'); }""")
+        check('sayfanın kendi sıçraması (başa dönüş) daraltmaz', not j)
+        await pg.wait_for_timeout(300)
+        await pg.emulate_media(reduced_motion='reduce')
+        k = await pg.evaluate(KAYDIR, [28, 600])
+        check('"Hareketi azalt" açık telefonda hep açık durur', not k['oldu'] and k['w'] >= 130, k)
+        await pg.emulate_media(reduced_motion='no-preference')
+        await pg.evaluate('scrollTo(0, 0)'); await pg.wait_for_timeout(300)
+        # ---- C3) bütün ekranların en altı (şifresiz telefon, iki ekran boyu)
+        t = await pg.evaluate(TARA, SORGULAR)
+        check(f'{t["n"]} ekranın hiçbirinde sayfa sonunda "Yeni arama"nın altında bir şey kalmıyor', t['n'] > 30 and t['kusur'] == [], t['kusur'])
+        await pg.set_viewport_size({'width': 375, 'height': 667}); await pg.wait_for_timeout(250)
+        t = await pg.evaluate(TARA, SORGULAR)
+        check(f'küçük ekranda (375×667) da {t["n"]} ekranda sorun yok', t['kusur'] == [], t['kusur'])
+        await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(250)
+        await pg.evaluate('scrollTo(0, 0)'); await pg.wait_for_timeout(200)
+
         # ---- D) uygulamaya dönüş
         await pg.evaluate('scrollTo(0, 0)')
         await ara(pg, 'pinar'); await bitti(pg)
@@ -222,6 +299,23 @@ async def main():
         await uzakta(a, 180)
         check('"Bize dokundu" formu açıldıysa uzun aradan sonra korunur', await a.locator(DLG + '[open]').count() == 1)
         await a.click(DLG + ' [data-kapat]'); await a.wait_for_timeout(300)
+        # ---- G) şifreli telefonun bütün ekranları (Bizim listemiz, tepki sekmeleri) ve eklenen satır
+        await a.click('#geri'); await a.wait_for_timeout(400)
+        t = await a.evaluate(TARA, SORGULAR)
+        check(f'şifreli telefonda {t["n"]} ekranın hiçbirinde sayfa sonunda altta kalan yok', t['n'] > 30 and t['kusur'] == [], t['kusur'])
+        await a.evaluate('scrollTo(0, 0)'); await a.wait_for_timeout(300)
+        async def ekle_olc(marka, urun, nereye):
+            await a.click('article.v-us .addb'); await a.wait_for_selector('dialog.sheet[open]')
+            await a.fill('dialog[open] [name=marka]', marka); await a.fill('dialog[open] [name=urun]', urun)
+            await a.check('dialog[open] input[name=dayanak][value=paket]')
+            await a.evaluate(nereye)  # pencere açıkken sayfa bir yerde dursun
+            await a.click('dialog[open] .btn'); await a.wait_for_timeout(1500)
+            return await a.evaluate(OLC)
+        o = await ekle_olc('Gezinti Deneme', 'Aşağıdan', "(() => { const k = document.querySelector('article.v-us'); scrollTo(0, Math.max(0, k.getBoundingClientRect().top + scrollY - innerHeight + 30)); })()")
+        check('aşağıda kalan yeni satır gösterilir, "Yeni arama" ve bildirimin üstünde', o and o[0] >= o[2] - 1 and o[1] <= o[3] + 1, o)
+        await a.wait_for_timeout(2500)
+        o = await ekle_olc('Gezinti Deneme', 'Yukarıdan', 'scrollTo(0, document.documentElement.scrollHeight)')
+        check('yukarıda kalan yeni satır gösterilir, arama çubuğunun altında', o and o[0] >= o[2] - 1 and o[1] <= o[3] + 1, o)
         check('sayfa hatası yok (şifreli telefon)', not a.errs, a.errs)
         await a.context.close()
         await b.close()

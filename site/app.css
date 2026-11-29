@@ -314,9 +314,18 @@ body.icerde #geri{display:grid}
 body.icerde .search > svg{visibility:hidden}
 /* "Yeni arama": arama ve kategori sayfasında, ana sayfa kaydırılınca sağ altta (markette tek elle başparmağın ulaştığı yer); yazarken gizli.
    Sayfa sonuna inildiğinde hiçbir şeyin üstüne binmesin diye imzanın (.sig) alt boşluğu düğmenin yüksekliği kadardır. */
-#yeni{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:19;display:none;align-items:center;gap:8px;height:50px;padding:0 20px 0 16px;border:0;border-radius:25px;background:var(--ink);color:var(--bg);font:inherit;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:0 6px 22px rgba(0,0,0,.22);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#yeni{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:19;display:none;align-items:center;height:50px;padding:0 15.5px;border:0;border-radius:25px;background:var(--ink);color:var(--bg);font:inherit;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:0 6px 22px rgba(0,0,0,.22);cursor:pointer;-webkit-tap-highlight-color:transparent}
 #yeni svg{width:19px;height:19px;flex:none}
 #yeni:active{transform:scale(.97)}
-body:is(.icerde,.asagi):not(.yaziyor) #yeni{display:inline-flex}
+body:is(.icerde,.asagi):not(.yaziyor) #yeni{display:inline-flex;animation:yeniGel .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes yeniGel{from{opacity:0;transform:translateY(10px) scale(.92)}}
+/* esneyen kutu: kaydırırken yalnızca simge (50 px yuvarlak), yavaşlayınca / durunca yazı geri gelir; genişlik içeriğe göre akar */
+#yeni .yz{display:grid;grid-template-columns:1fr;transition:grid-template-columns .28s cubic-bezier(.2,.7,.2,1)}
+#yeni .yz>span{min-width:0;overflow:hidden;white-space:nowrap;padding:0 4.5px 0 8px;transition:opacity .2s ease,padding .28s cubic-bezier(.2,.7,.2,1)}
+#yeni.dar .yz{grid-template-columns:0fr}
+#yeni.dar .yz>span{opacity:0;padding:0}
+@media (prefers-reduced-motion:reduce){#yeni .yz,#yeni .yz>span{transition:none}body:is(.icerde,.asagi):not(.yaziyor) #yeni{animation:none}}
+/* sayfa bir yeri kendisi gösterirken (eklenen satır, klavyeyle gezinme) o yer üstteki arama çubuğunun ya da alttaki düğme ve bildirimin altında kalmasın */
+html{scroll-padding-top:calc(var(--bar, 132px) + 8px);scroll-padding-bottom:calc(132px + env(safe-area-inset-bottom))}
 body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 

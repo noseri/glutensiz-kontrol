@@ -191,7 +191,7 @@ async function submitAdd(){
       if (j.yeni.alan !== st.dom && !st.q){ st.pick = st.dom = j.yeni.alan; lsSet('gk-dom', st.pick); drawTabs(); }
       rerender();
       const row = document.getElementById('us-' + (+j.yeni.id));
-      if (row){ row.classList.add('new'); row.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+      if (row){ row.classList.add('new'); row.scrollIntoView({block: 'center', behavior: 'smooth'}); }  // ekranın ortasında: çubuk, düğme ve bildirimden uzak
       toast('Düzeltildi · ' + j.yeni.ekleyen + ' · ' + fmtWhen(j.yeni.eklendi));
       return;
     }
@@ -202,7 +202,7 @@ async function submitAdd(){
       if (j.urun.alan !== st.dom && !st.q){ st.pick = st.dom = j.urun.alan; lsSet('gk-dom', st.pick); drawTabs(); }
       rerender();
       const row = document.getElementById('us-' + (+j.urun.id));
-      if (row){ row.classList.add('new'); row.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+      if (row){ row.classList.add('new'); row.scrollIntoView({block: 'center', behavior: 'smooth'}); }  // ekranın ortasında: çubuk, düğme ve bildirimden uzak
       toast('Listemize eklendi · ' + j.urun.ekleyen + ' · ' + fmtWhen(j.urun.eklendi));
       return;
     }

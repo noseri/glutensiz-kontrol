@@ -26,7 +26,8 @@ function route(){
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const YOL = () => location.pathname + location.search;
 const derin = () => (history.state && history.state.d) || 0;
-let tmr, geriT, simdiki = null, bizGeri = false;
+let tmr, geriT, simdiki = null, bizGeri = false, atla = false;
+function kaydir(y){ if (Math.round(window.scrollY) !== Math.round(y)) atla = true; window.scrollTo(0, y); }  // sayfanın kendi kaydırması
 function adimYaz(yeni, s, url){
   history[yeni ? 'pushState' : 'replaceState'](s, '', url);
   simdiki = {s: history.state, u: location.href};  // açık pencere varken gelen geri hareketini geri almak için
@@ -63,7 +64,7 @@ function eveDon(){
   const d = derin();
   if (d > 0 && history.length > d) return geriGit(d);
   if (location.hash || history.state) adimYaz(false, null, YOL());
-  route(); window.scrollTo(0, 0);
+  route(); kaydir(0);
 }
 // açık pencereler: içinde bir şey değiştirildiyse (yazı, seçim, düğme) kendiliğinden kapanmaz
 const pencereler = () => [...document.querySelectorAll('dialog[open]')];
@@ -89,7 +90,7 @@ window.addEventListener('popstate', () => {
   if (biz && !s.gk && qi.value.trim()){ st.q = qi.value; aramaAdimi(); route(); return; }  // silip hemen yeniden yazmaya başladıysa
   aramaYaz(s.gk ? s.q || '' : '');
   route();
-  window.scrollTo(0, biz ? 0 : s.y || 0);
+  kaydir(biz ? 0 : s.y || 0);
 });
 window.addEventListener('hashchange', () => { if (location.hash !== rotaHash) route(); });
 // uygulamaya dönünce: 2 dakikadan uzun arka planda kaldıysa temiz ana sayfa (markette sıradaki ürüne hazır).
@@ -107,6 +108,21 @@ document.addEventListener('visibilitychange', () => {
 $('#geri').addEventListener('click', eveDon);
 $('#ana').addEventListener('click', e => { e.preventDefault(); eveDon(); });
 $('#yeni').addEventListener('click', () => { eveDon(); qi.focus(); });  // başparmağın ulaştığı yerde: aramayı temizle, klavyeyi aç
+// "Yeni arama" esner: kaydırırken yalnızca simge kalır (içeriği daha az kapatır); yavaşlayınca, durunca ya da
+// yavaşça yukarı çıkınca yazısı geri gelir. Hızlar px/ms; aradaki hızlarda olduğu gibi kalır (titremesin).
+// Hareketin azaltılmasını isteyen telefonda hep açık durur.
+const yeniB = $('#yeni'), azHareket = matchMedia('(prefers-reduced-motion: reduce)');
+let ySon = window.scrollY, tSon = 0, hiz = 0, durT;
+function esnet(dar){ if (yeniB.classList.contains('dar') !== dar) yeniB.classList.toggle('dar', dar); }
+window.addEventListener('scroll', () => {
+  const t = performance.now(), y = window.scrollY, dy = y - ySon, dt = t - tSon;
+  ySon = y; tSon = t;
+  clearTimeout(durT); durT = setTimeout(() => { hiz = 0; esnet(false); }, 200);  // durdu
+  if (atla || azHareket.matches || dt > 120 || Math.abs(dy) > 500){ atla = false; hiz = 0; return; }  // sayfanın kendi kaydırması ya da ilk hareket
+  hiz = hiz * 0.55 + dy / Math.max(dt, 8) * 0.45;  // yumuşatılmış hız: + aşağı, − yukarı
+  if (hiz > 0.45 || hiz < -0.9) esnet(true);
+  else if (hiz < 0.2 && hiz > -0.5) esnet(false);
+}, {passive: true});
 
 // ---- arama kutusu
 qi.addEventListener('input', () => {
@@ -145,7 +161,7 @@ out.addEventListener('click', e => {
   if (st.q.trim()) recentSave(st.q);  // sonuçla ilgilenildi: aramayı son aramalara ekle
   if (usClick(t)) return;
   if (t.dataset.sonsil){ lsSet('gk-son', null); route(); return; }
-  if (t.dataset.cat){ adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); window.scrollTo(0, 0); return; }
+  if (t.dataset.cat){ adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); kaydir(0); return; }
   if (t.dataset.back){ if (derin() > 0) history.back(); else eveDon(); return; }  // "Tüm kategoriler" / "Aramaya dön"
   if (t.dataset.q){ qi.value = t.dataset.q; qi.dispatchEvent(new Event('input')); return; }
   if (t.dataset.dom){ pickDom(t.dataset.dom); return; }
@@ -159,6 +175,8 @@ const io = new IntersectionObserver(([en]) => {
   document.body.classList.toggle('asagi', !en.isIntersecting);  // sayfa kaydırıldı: altta "Yeni arama"
 }, {rootMargin:'-1px 0px 0px 0px'});
 io.observe(document.querySelector('header.top'));
+// üstteki çubuğun yüksekliği: sayfanın kendisi bir yeri gösterirken o yer çubuğun altında kalmasın (html scroll-padding)
+if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px')).observe(bar);
 // iPhone uzun süre arka planda kalan uygulamayı kapatıp yeniden açabilir: o zaman da 2 dakikadan uzun aradan sonra
 // son ekran değil ana sayfa açılır. Tarayıcıda açılan kategori adresi (paylaşılan bağlantı) olduğu gibi kalır.
 if (STANDALONE && (location.hash || (history.state && history.state.gk)) && Date.now() - (+lsGet('gk-gizli') || 0) > TAZE_MS) history.replaceState(null, '', YOL());

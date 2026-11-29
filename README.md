@@ -62,7 +62,7 @@ Görünen adlar `worker/wrangler.toml` içindeki `KISILER` satırındadır.
 
 Bir kez açıldıktan sonra liste telefona kaydedilir ve sonraki açılışlarda beklemeden telefondan gelir; internet varsa yenisi arka planda alınır, değiştiyse sayfa kendiliğinden yenilenir. İnternet yoksa başlıkta “çevrimdışı” yazar. Arama kutusu boşken son aramalar tek dokunuşla tekrarlanabilir.
 
-**Markette gezinme:** aramada ve kategori sayfasında arama kutusunun solundaki **←** ana sayfaya götürür (başlığa dokunmak da öyle). iPhone’da ekranın sol kenarından sağa kaydırmak (Android’de geri tuşu) bir önceki ekrana döner; açık bir pencere varsa önce onu kapatır. Sağ alttaki **Yeni arama** aramayı temizleyip klavyeyi açar. Uygulama 2 dakikadan uzun arka planda kaldıysa açılınca ana sayfa gelir; kısa geçişlerde ekran yerinde kalır, pencerede yazılmış ya da seçilmiş bir şey varsa ona dokunulmaz.
+**Markette gezinme:** aramada ve kategori sayfasında arama kutusunun solundaki **←** ana sayfaya götürür (başlığa dokunmak da öyle). iPhone’da ekranın sol kenarından sağa kaydırmak (Android’de geri tuşu) bir önceki ekrana döner; açık bir pencere varsa önce onu kapatır. Sağ alttaki **Yeni arama** aramayı temizleyip klavyeyi açar; kaydırırken yalnızca simgesi kalır, yavaşlayınca ya da durunca yazısı geri gelir. Uygulama 2 dakikadan uzun arka planda kaldıysa açılınca ana sayfa gelir; kısa geçişlerde ekran yerinde kalır, pencerede yazılmış ya da seçilmiş bir şey varsa ona dokunulmaz.
 
 ## Güncelleme
 
