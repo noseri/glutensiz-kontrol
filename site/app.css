@@ -361,4 +361,11 @@ body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-in
 @media (max-height:500px) and (min-width:600px){.bar > .wrap{display:flex;align-items:center;gap:10px}.bar .search{flex:1}.tabs{margin-top:0;flex:none}}
 /* çok dar ekranda ya da büyük yazıda "Yeni arama" yalnızca simge (adı ekran okuyucuda kalır) */
 @media (max-width:330px){#yeni .yz{grid-template-columns:0fr}#yeni .yz>span{opacity:0;padding:0}}
+/* bildirimde eylem ("Geri al"): dokunulabilir, 44 px */
+#toast.on.eylem{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:5px 5px 5px 16px}
+.tst-e{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:light-dark(rgba(255,255,255,.16),rgba(0,0,0,.08));color:inherit;font:inherit;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tst-e:active{transform:scale(.96)}
+/* tepki kaydedilirken düğmeler bekler; "bize dokundu" formu açıkken onay pencerede */
+.tp-b[aria-busy=true]{opacity:.65;pointer-events:none}
+.tp-ok{margin:0;color:var(--ok);font-size:14px;font-weight:700}.tp-ok:empty{display:none}
 

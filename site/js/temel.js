@@ -53,8 +53,20 @@ function lev(a, b){
 const KAT_DIS = new Set(['etiket-oku', 'kozmetik-oku', 'ilac-firma']);  // ürün kategorisi olmayan dernek başlıkları
 // bildirim ve yeniden çizim (her bölüm kullanır)
 let toastT;
-function toast(msg){
-  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3400);
+function toast(msg, eylem){
+  const el = $('#toast'), kapat = () => el.classList.remove('on', 'eylem');
+  el.textContent = msg;
+  if (eylem){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tst-e'; b.textContent = eylem.ad;
+    b.addEventListener('click', () => { clearTimeout(toastT); kapat(); eylem.fn(); });
+    el.append(' ', b);
+  }
+  el.classList.toggle('eylem', !!eylem); el.classList.add('on');
+  const sure = eylem ? 6000 : 3400;
+  clearTimeout(toastT); toastT = setTimeout(kapat, sure);
+  // eylemli bildirimin üstüne gelinince ya da düğmesine odaklanınca süre durur
+  el.onpointerenter = el.onfocusin = eylem ? () => clearTimeout(toastT) : null;
+  el.onpointerleave = el.onfocusout = eylem ? () => { clearTimeout(toastT); toastT = setTimeout(kapat, 2500); } : null;
 }
 function rerender(){ if (D) route(); }

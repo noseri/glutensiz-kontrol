@@ -15,6 +15,8 @@ gun = lambda d: f'{d.day} {AYLAR[d.month - 1]} {d.year}'
 async def ac(pg, i):
     await pg.locator(f'.li[data-ln="{i}"] .tx').first.click(); await pg.wait_for_selector(DLG + '[open]')
 async def bas(pg, v): await pg.click(f'{DLG} .tpb[data-v={v}]')
+async def tepki(pg, v):  # Beğendim / Beğenmedim / Favori: dokununca kaydedilir, pencere kapanır
+    await bas(pg, v); await pg.wait_for_timeout(800)
 async def basili(pg):
     return {v: await pg.get_attribute(f'{DLG} .tpb[data-v={v}]', 'aria-pressed') == 'true' for v in ('begen', 'begenme', 'favori', 'yeni')}
 async def kaydet(pg):
@@ -49,27 +51,44 @@ async def main():
         check('kimin tepkisi olduğu yazıyor, odak başlıkta', await a.inner_text('#tpL') == 'Sizin tepkiniz (mayildiz)' and await a.evaluate("document.activeElement.id") == 'tpH')
         check('başta seçim yok; neden, yeni kayıt alanları ve geçmiş gizli', not any((await basili(a)).values()) and await a.locator(f'{DLG} [data-neden]').is_hidden() and await a.locator(f'{DLG} [data-yeni]').is_hidden() and await a.locator('#dkL').is_hidden())
         check('pencerede şifre alanı yok', await a.locator(f'{DLG} [name=sifre]').count() == 0)
-        await bas(a, 'favori'); pr = await basili(a)
-        check('favori seçilince beğendim de seçilir', pr['favori'] and pr['begen'] and not pr['begenme'], pr)
-        await bas(a, 'begenme'); pr = await basili(a)
-        check('beğenmedim favoriyi kaldırır, neden alanı açılır', pr['begenme'] and not pr['favori'] and not pr['begen'] and await a.locator(f'{DLG} [data-neden]').is_visible(), pr)
-        await bas(a, 'favori'); pr = await basili(a)
-        check('yeniden favori: beğenmedim kalkar, neden gizlenir', pr['favori'] and pr['begen'] and not pr['begenme'] and await a.locator(f'{DLG} [data-neden]').is_hidden(), pr)
-        await kaydet(a)
-        check('kaydedince kapanır, "Favorilere eklendi"', await a.locator(DLG + '[open]').count() == 0 and (await a.inner_text('#toast')).startswith('Favorilere eklendi'), await a.inner_text('#toast'))
+        check('kaydedilecek yazı yokken yalnız "Kapat" (tepki dokununca kaydedilir)', await a.locator(f'{DLG} .btn').is_hidden() and (await a.inner_text(f'{DLG} [data-kapat]')).strip() == 'Kapat')
+        await tepki(a, 'favori')
+        check('favoriye dokununca hemen kaydedilir, pencere kapanır: "Favorilere eklendi"', await a.locator(DLG + '[open]').count() == 0 and (await a.inner_text('#toast')).startswith('Favorilere eklendi'), await a.inner_text('#toast'))
+        await ekran(a, 'tepki_geri_al')
+        g = a.locator('#toast .tst-e')
+        check('bildirimde "Geri al" düğmesi, en az 44 px', await g.count() == 1 and await g.inner_text() == 'Geri al' and (await g.bounding_box())['height'] >= 44)
         check('İstanbul satırında ♥ M', await rozet(a, 200) == ['M'] and await has(a, 200, 'fav'), await rozet(a, 200))
         check('eşi olan Ankara satırında da ♥ M', await has(a, 1689, 'fav'))
         check('başka ürünlerde rozet yok', await yok(a, 1782) and await yok(a, 201) and await yok(a, 1690))
         check('tat bilgisi güvenlik rengini değiştirmez', await a.locator('article.card').first.get_attribute('class') == v0, v0)
         s, j, _, _ = api('GET', '/veri', key=A)
         check('sunucuda anahtar kalıcı numara: u|201', [r['anahtar'] for r in j['tepkiler']] == ['u|201'], j['tepkiler'])
+        await ac(a, 200); pr = await basili(a)
+        check('yeniden açınca: favori, beğendim de seçili', pr['favori'] and pr['begen'] and not pr['begenme'], pr)
+        await bas(a, 'begenme'); await a.wait_for_timeout(4500)
+        check('beğenmedim kaydedilir; "Geri al"lı bildirim 4,5 sn sonra hâlâ duruyor', (await a.inner_text('#toast')).startswith('Beğenmedim olarak kaydedildi') and
+              await a.locator('#toast.on').count() == 1 and await has(a, 200, 'down'), await a.inner_text('#toast'))
+        await a.click('#toast .tst-e'); await a.wait_for_timeout(900)
+        check('"Geri al": eski hâline (♥ M) döner, "Geri alındı"', (await a.inner_text('#toast')).startswith('Geri alındı') and await has(a, 200, 'fav') and await has(a, 1689, 'fav'), await rozet(a, 200))
+        s, j, _, _ = api('GET', '/veri', key=A)
+        check('sunucuda da geri alındı (favori)', [(r['anahtar'], r['tepki'], r['favori']) for r in j['tepkiler']] == [('u|201', 'begen', 1)], j['tepkiler'])
+        await ac(a, 200); await tepki(a, 'begenme')
+        await ac(a, 200); pr = await basili(a)
+        check('beğenmedim favoriyi kaldırır; açınca neden alanı, "Vazgeç" ve "Kaydet"', pr['begenme'] and not pr['favori'] and not pr['begen'] and await a.locator(f'{DLG} [data-neden]').is_visible() and
+              await a.locator(f'{DLG} .btn').is_visible() and (await a.inner_text(f'{DLG} [data-kapat]')).strip() == 'Vazgeç', pr)
+        await tepki(a, 'favori')
+        await ac(a, 200); pr = await basili(a)
+        check('yeniden favori: beğenmedim kalkar, neden gizlenir', pr['favori'] and pr['begen'] and not pr['begenme'] and await a.locator(f'{DLG} [data-neden]').is_hidden(), pr)
+        await a.click(f'{DLG} [data-kapat]'); await a.wait_for_timeout(300)
         # 2) heyybenbus görür, Ankara satırına "beğenmedim" der
         h = await telefon(b, H, 'heyybenbus')
         await ara(h, 'poco loco')
         check('heyybenbus telefonunda iki satırda da ♥ M', await has(h, 200, 'fav') and await has(h, 1689, 'fav'))
         await ac(h, 1689)
         check('pencerede diğer kişinin tepkisi: "mayildiz: Favori"', (await h.inner_text('#tpO')).strip() == 'mayildiz: Favori')
-        await bas(h, 'begenme'); await h.fill(f'{DLG} [name=neden]', 'çok tuzlu'); await kaydet(h)
+        await tepki(h, 'begenme'); await ac(h, 1689)
+        await h.fill(f'{DLG} [name=neden]', 'çok tuzlu'); await kaydet(h)
+        check('neden "Kaydet" ile yazılır: "Neden kaydedildi"', (await h.inner_text('#toast')).startswith('Neden kaydedildi'), await h.inner_text('#toast'))
         bd = await rozet(h, 200)
         check('iki satırda ♥ M · 👎 H “çok tuzlu” (favori önce, beğenmedim gri)', bd == ['M', 'H', '“çok tuzlu”'] and await rozet(h, 1689) == bd and await has(h, 200, 'down'), bd)
         # 3) heyybenbus başka ürüne "bize dokundu" kaydı ekler
@@ -82,7 +101,13 @@ async def main():
         await h.click(f'{DLG} .nb[data-dn=agir]'); await h.click(f'{DLG} .nb[data-dn=bulasma]')
         check('olası neden tek seçimli (son dokunulan seçili)', await h.locator(f'{DLG} .nb[aria-pressed=true]').count() == 1 and await h.get_attribute(f'{DLG} .nb[data-dn=bulasma]', 'aria-pressed') == 'true')
         check('paket bilgisi alanı: parti, SKT, üretici; 80 karakter', await h.get_attribute(f'{DLG} [name=dparti]', 'placeholder') == 'Parti no, son kullanma tarihi, üretici' and await h.get_attribute(f'{DLG} [name=dparti]', 'maxlength') == '80')
-        await h.fill(f'{DLG} [name=dnotu]', '2 saat sonra karın ağrısı'); await h.fill(f'{DLG} [name=dparti]', 'L2611'); await kaydet(h)
+        await h.fill(f'{DLG} [name=dnotu]', '2 saat sonra karın ağrısı'); await h.fill(f'{DLG} [name=dparti]', 'L2611')
+        await tepki(h, 'begen')
+        check('form açıkken tepki kaydedilir, pencere açık kalır, onay pencerede, yazılanlar durur', await h.locator(DLG + '[open]').count() == 1 and
+              (await h.inner_text(f'{DLG} .tp-ok')).startswith('Beğendim olarak kaydedildi') and await h.input_value(f'{DLG} [name=dnotu]') == '2 saat sonra karın ağrısı')
+        await tepki(h, 'begen')
+        check('ikinci dokunuş tepkiyi kaldırır (yine pencerede)', (await h.inner_text(f'{DLG} .tp-ok')).startswith('Tepki kaldırıldı') and not (await basili(h))['begen'])
+        await kaydet(h)
         check('bildirim: ikinizde de uyarı', 'ikinizde de uyarı' in await h.inner_text('#toast'), await h.inner_text('#toast'))
         check('satırda kırmızı "Dokundu · heyybenbus"', await has(h, 1782, 'dok') and (await h.locator('.li[data-ln="1782"] .rx-i.dok').first.inner_text()).strip() == 'Dokundu · heyybenbus')
         check('marka kartında "Bu markanın 1 ürünü size dokundu"', 'Bu markanın 1 ürünü size dokundu' in await h.locator('article.card').first.inner_text())
@@ -110,8 +135,10 @@ async def main():
         # 5) değişiklik yoksa Kaydet sunucuya gitmez
         gid = []
         a.on('request', lambda r: gid.append(r.url) if r.url.startswith(API) and r.method == 'POST' else None)
-        await ac(a, 200); await kaydet(a)
-        check('değişiklik yoksa pencere kapanır, istek gitmez', await a.locator(DLG + '[open]').count() == 0 and not gid, gid)
+        await ac(a, 200)
+        check('yazılacak bir şey yokken "Kaydet" görünmez', await a.locator(f'{DLG} .btn').is_hidden())
+        await a.click(f'{DLG} [data-kapat]'); await a.wait_for_timeout(400)
+        check('"Kapat": pencere kapanır, istek gitmez', await a.locator(DLG + '[open]').count() == 0 and not gid, gid)
         # 6) ana sayfa: Tepkilerimiz
         await a.click('#clear'); await a.wait_for_timeout(300)
         sec = await a.locator('.sec', has_text='Tepkilerimiz').inner_text()
@@ -142,7 +169,7 @@ async def main():
         it = a.locator('article.v-us > .us-it', has_text='Kakaolu Kurabiye').first
         await it.locator('.us-t').click(); await a.wait_for_selector(DLG + '[open]')
         check('Bizim listemiz ürününde pencere', (await a.inner_text('#tpSub')).startswith('Bizim listemiz') and await a.inner_text('#tpH') == 'Eti Glutensiz Kakaolu Kurabiye')
-        await bas(a, 'begen'); await kaydet(a)
+        await tepki(a, 'begen')
         await a.locator('article.v-us > .us-it', has_text='Kakaolu Kurabiye').first.locator('[data-duzelt]').click(); await a.wait_for_selector('dialog.sheet[open]')
         await a.fill('dialog [name=urun]', 'Glutensiz Kakaolu Kurabiye 150 g'); await a.click('dialog[open] .btn'); await a.wait_for_timeout(800)
         it = a.locator('article.v-us > .us-it', has_text='150 g').first
@@ -150,7 +177,7 @@ async def main():
         # 8) tepkiyi kaldırma
         await ara(a, 'poco loco'); await ac(a, 1689)
         check('eşli satırda kendi tepkisi seçili gelir', (await basili(a))['favori'])
-        await bas(a, 'begen'); await kaydet(a)
+        await tepki(a, 'begen')
         check('"Tepki kaldırıldı", yalnız heyybenbus kaldı', (await a.inner_text('#toast')).startswith('Tepki kaldırıldı') and await rozet(a, 200) == ['H', '“çok tuzlu”'], await rozet(a, 200))
         # 9) aynı kişinin aynı üründe iki anahtarla kalmış kaydı: en yenisi görünür, kaydedince eskisi silinir
         base = {'alan': 'gida', 'marka': 'Poco Loco', 'urun': 'Poco Loco Nacho Cips'}
@@ -158,7 +185,7 @@ async def main():
         api('POST', '/tepki', dict(base, anahtar='u|201', tepki='begen', urun='Poco Loco Nacho Cipsi'), A)
         await yenile(a, 'poco loco')
         check('en yenisi görünür (👍 M, sonra 👎 H)', await rozet(a, 1689) == ['M', 'H', '“çok tuzlu”'], await rozet(a, 1689))
-        await ac(a, 1689); await bas(a, 'favori'); await kaydet(a); await a.wait_for_timeout(500)
+        await ac(a, 1689); await tepki(a, 'favori'); await a.wait_for_timeout(500)
         s, j, _, _ = api('GET', '/veri', key=A)
         mine = [r for r in j['tepkiler'] if r['kisi'] == 'mayildiz' and r['anahtar'] in ('u|201', 'u|1690')]
         check('kaydedince eski anahtardaki kayıt silinir', len(mine) == 1 and mine[0]['anahtar'] == 'u|201' and mine[0]['favori'] == 1, mine)

@@ -109,7 +109,7 @@ function buildTp(){
       '</div>' +
       '<p class="small">Listede olsa bile rahatsızlık yaptıysa ekleyin; ikinizde de uyarı olarak görünür. Tat tercihinden ayrı tutulur.</p>' +
     '</section>' +
-    '<p class="err" role="alert"></p>' +
+    '<p class="err" role="alert"></p><p class="tp-ok" role="status"></p>' +
     '<div class="acts"><button type="button" class="btn2" data-kapat="1">Vazgeç</button><button type="submit" class="btn">Kaydet</button></div></form>';
   document.body.appendChild(d);
   d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); submitTp(); });
@@ -120,7 +120,7 @@ function buildTp(){
     if (evet) return dokSil(+evet.dataset.dsilevet, evet);
     if (e.target.closest('[data-dsilhayir]')) return dkPaint();
     const nb = e.target.closest('.nb'); if (nb){ tpS.dneden = tpS.dneden === nb.dataset.dn ? null : nb.dataset.dn; return tpPaint(); }
-    const b = e.target.closest('.tpb'); if (b) tpToggle(b.dataset.v);
+    const b = e.target.closest('.tpb'); if (b){ if (b.dataset.v === 'yeni') tpToggle('yeni'); else tepkiKaydet(b.dataset.v); }
   });
   d.addEventListener('close', () => document.documentElement.classList.remove('modal'));
   return d;
@@ -133,6 +133,9 @@ function tpPaint(){
   q('.tpb[data-v=yeni]').setAttribute('aria-pressed', String(tpS.yeni));
   q('[data-neden]').hidden = tpS.tepki !== 'begenme';
   q('[data-yeni]').hidden = !tpS.yeni;
+  const yazilacak = tpS.yeni || tpS.tepki === 'begenme';  // tepkinin kendisi dokununca kaydedilir; burada yalnız yazılanlar
+  q('.btn').hidden = !yazilacak;
+  q('[data-kapat]').textContent = yazilacak ? 'Vazgeç' : 'Kapat';
   tpDlg.querySelectorAll('.nb').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dn === tpS.dneden)));
 }
 // beğendim ile beğenmedim birbirini dışlar; favori beğeni sayılır
@@ -177,20 +180,66 @@ function openTp(kind, id){
   o.hidden = !others.length;
   o.innerHTML = others.map(r => '<div><b>' + esc(r.kisi) + ':</b> ' + tpText(r) + '</div>').join('');
   tpDlg.querySelector('#tpL').textContent = 'Sizin tepkiniz (' + (USNAME || '…') + ')';
-  tpDlg.querySelector('.err').textContent = '';
+  tpDlg.querySelector('.err').textContent = ''; tpDlg.querySelector('.tp-ok').textContent = '';
   const b = f.querySelector('.btn'); b.disabled = false; b.textContent = 'Kaydet';
   dkPaint(); tpPaint();
   document.documentElement.classList.add('modal');
   if (typeof tpDlg.showModal === 'function') tpDlg.showModal(); else tpDlg.setAttribute('open', '');
 }
 const jsonH = () => Object.assign({'Content-Type': 'application/json'}, authH(USKEY));
+// bir ürünün tepkisini sunucuya yazar; bu kişinin aynı üründe (eşleşmiş satırlar) başka anahtarla kalmış eski kaydı silinir
+async function tepkiGonder(cur, t){
+  const base = {anahtar: cur.anahtar, alan: cur.alan, marka: cur.marka, urun: cur.urun};
+  const r = await fetch(API + '/tepki', {method: 'POST', headers: jsonH(), body: JSON.stringify(Object.assign({tepki: t.tepki, favori: t.favori, neden: t.neden || ''}, base))});
+  const tj = await r.json().catch(() => ({}));
+  if (r.status === 401){ kilitle('Şifre tanınmadı; Giriş’ten yeniden girin.'); return {kilit: true}; }
+  if (!r.ok || !tj.kisi) return {hata: tj.hata || ('Kaydedilemedi (hata ' + r.status + '). Biraz sonra yeniden deneyin.')};
+  TP.rows.filter(x => x.kisi === tj.kisi && x.anahtar !== base.anahtar && cur.keys.includes(x.anahtar)).forEach(x =>
+    fetch(API + '/tepki', {method: 'POST', headers: jsonH(), body: JSON.stringify({anahtar: x.anahtar, alan: x.alan, marka: x.marka, urun: x.urun, tepki: null})}).catch(() => {}));
+  setTp(TP.rows.filter(x => !(x.kisi === tj.kisi && cur.keys.includes(x.anahtar))).concat(tj.tepki ? [tj.tepki] : []), TP.dok);
+  saveTp();
+  return {tj};
+}
+const tepkiMesaj = (t, onceFav) => !t.tepki ? 'Tepki kaldırıldı' : t.favori ? 'Favorilere eklendi' : onceFav && t.tepki === 'begen' ? 'Favoriden çıkarıldı'
+  : t.tepki === 'begen' ? 'Beğendim olarak kaydedildi' : 'Beğenmedim olarak kaydedildi';
+// Beğendim / Beğenmedim / Favori: dokununca hemen kaydedilir, pencere kapanır; yanlışlıkla basıldıysa bildirimde "Geri al".
+// "Bize dokundu" formu açıksa yazılanlar kaybolmasın diye pencere açık kalır, onay pencerede görünür.
+async function tepkiKaydet(v){
+  if (!KIS()) return kilitle();
+  const err = tpDlg.querySelector('.err'), ok = tpDlg.querySelector('.tp-ok'), kutu = tpDlg.querySelector('.tp-b');
+  if (kutu.getAttribute('aria-busy') === 'true') return;  // önceki kayıt sürüyor
+  const mine = rxFor(tpCur.keys).find(r => r.kisi === USNAME) || null;
+  const once = {tepki: mine ? mine.tepki : null, favori: !!(mine && mine.favori), neden: (mine && mine.neden) || ''};
+  tpToggle(v);  // düğme hemen basılı görünür
+  const yeni = {tepki: tpS.tepki, favori: tpS.favori, neden: tpS.tepki === 'begenme' ? tpDlg.querySelector('[name=neden]').value.trim() : ''};
+  err.textContent = ''; ok.textContent = '';
+  kutu.setAttribute('aria-busy', 'true');
+  let s;
+  try { s = await tepkiGonder(tpCur, yeni); } catch (e) { s = {hata: netErr(e)}; }
+  kutu.removeAttribute('aria-busy');
+  if (s.kilit) return;
+  if (s.hata){ err.textContent = s.hata; tpS.tepki = once.tepki; tpS.favori = once.favori; tpPaint(); return; }
+  const urun = Object.assign({}, tpCur), mesaj = tepkiMesaj(yeni, once.favori);
+  rerender();
+  if (tpS.yeni){ ok.textContent = mesaj + '.'; return; }
+  tpDlg.close();
+  toast(mesaj, {ad: 'Geri al', fn: () => tepkiGeriAl(urun, once)});
+}
+async function tepkiGeriAl(urun, once){
+  try {
+    const s = await tepkiGonder(urun, once);
+    if (s.kilit) return;
+    if (s.hata) return toast(s.hata);
+    rerender(); toast('Geri alındı');
+  } catch (e) { toast(netErr(e)); }
+}
 async function submitTp(){
   const f = tpDlg.querySelector('form'), el = n => f.elements.namedItem(n), err = tpDlg.querySelector('.err'), btn = f.querySelector('.btn');
   err.textContent = '';
   if (!KIS()) return kilitle();
   const mine = rxFor(tpCur.keys).find(r => r.kisi === USNAME) || null;
   const neden = tpS.tepki === 'begenme' ? el('neden').value.trim() : '';
-  const degisti = (mine ? mine.tepki : null) !== tpS.tepki || !!(mine && mine.favori) !== tpS.favori || (tpS.tepki === 'begenme' && ((mine && mine.neden) || '') !== neden);
+  const degisti = tpS.tepki === 'begenme' && ((mine && mine.neden) || '') !== neden;  // tepkinin kendisi dokununca kaydedildi
   let dk = null;
   if (tpS.yeni){
     dk = {tarih: el('dtarih').value || bugun(), neden: tpS.dneden, notu: el('dnotu').value.trim(), parti: el('dparti').value.trim()};
@@ -202,15 +251,10 @@ async function submitTp(){
   let tj = null;
   try {
     if (degisti){
-      const r = await fetch(API + '/tepki', {method: 'POST', headers: jsonH(), body: JSON.stringify(Object.assign({tepki: tpS.tepki, favori: tpS.favori, neden}, base))});
-      tj = await r.json().catch(() => ({}));
-      if (r.status === 401) return kilitle('Şifre tanınmadı; Giriş’ten yeniden girin.');
-      if (!r.ok || !tj.kisi){ err.textContent = tj.hata || ('Kaydedilemedi (hata ' + r.status + '). Biraz sonra yeniden deneyin.'); btn.disabled = false; btn.textContent = 'Kaydet'; return; }
-      // bu kişinin bu üründe (eşleşmiş satırlar dahil) başka anahtarla kalmış eski kaydı silinir
-      TP.rows.filter(x => x.kisi === tj.kisi && x.anahtar !== base.anahtar && tpCur.keys.includes(x.anahtar)).forEach(x =>
-        fetch(API + '/tepki', {method: 'POST', headers: jsonH(), body: JSON.stringify({anahtar: x.anahtar, alan: x.alan, marka: x.marka, urun: x.urun, tepki: null})}).catch(() => {}));
-      setTp(TP.rows.filter(x => !(x.kisi === tj.kisi && tpCur.keys.includes(x.anahtar))).concat(tj.tepki ? [tj.tepki] : []), TP.dok);
-      saveTp();
+      const s = await tepkiGonder(tpCur, {tepki: 'begenme', favori: false, neden});
+      if (s.kilit) return;
+      if (s.hata){ err.textContent = s.hata; btn.disabled = false; btn.textContent = 'Kaydet'; return; }
+      tj = s.tj;
     }
     if (dk){
       const r = await fetch(API + '/dokunma', {method: 'POST', headers: jsonH(), body: JSON.stringify(Object.assign(dk, base))});
@@ -224,7 +268,7 @@ async function submitTp(){
       setTp(TP.rows, [dj.dokunma].concat(TP.dok)); saveTp();
     }
     tpDlg.close(); rerender();
-    toast(dk ? 'Kaydedildi · “bize dokundu” ikinizde de uyarı olarak görünecek' : !tj.tepki ? 'Tepki kaldırıldı' : tj.tepki.favori ? 'Favorilere eklendi' : 'Kaydedildi');
+    toast(dk ? 'Kaydedildi · “bize dokundu” ikinizde de uyarı olarak görünecek' : 'Neden kaydedildi');
     return;
   } catch (e) { err.textContent = netErr(e); }
   btn.disabled = false; btn.textContent = 'Kaydet';
