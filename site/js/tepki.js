@@ -94,7 +94,7 @@ function buildTp(){
       '<button type="button" class="tpb" data-v="begen" aria-pressed="false">' + ICON.up + 'Beğendim</button>' +
       '<button type="button" class="tpb" data-v="begenme" aria-pressed="false">' + ICON.dn + 'Beğenmedim</button>' +
       '<button type="button" class="tpb" data-v="favori" aria-pressed="false">' + ICON.heart + 'Favori</button>' +
-    '</div></fieldset>' +
+    '</div><p class="tp-ip">Favori, beğendim de sayılır: ikisi için yalnız Favori’ye basın.</p></fieldset>' +
     '<label class="fl" data-neden hidden><span>Neden beğenmediniz? <span class="opt">· isteğe bağlı</span></span><input name="neden" maxlength="140" autocomplete="off" enterkeyhint="done" placeholder="ör. çok kuru, pahalı, dağılıyor"></label>' +
     '<section class="dok-b" aria-labelledby="dkH"><h4 id="dkH">' + ICON.warn + 'Bize dokundu</h4>' +
       '<ul class="dk-l" id="dkL" hidden></ul>' +
@@ -200,7 +200,7 @@ async function tepkiGonder(cur, t){
   saveTp();
   return {tj};
 }
-const tepkiMesaj = (t, onceFav) => !t.tepki ? 'Tepki kaldırıldı' : t.favori ? 'Favorilere eklendi' : onceFav && t.tepki === 'begen' ? 'Favoriden çıkarıldı'
+const tepkiMesaj = (t, onceFav) => !t.tepki ? 'Tepki kaldırıldı' : t.favori ? 'Favorilere eklendi · beğendim de sayılır' : onceFav && t.tepki === 'begen' ? 'Favoriden çıkarıldı'
   : t.tepki === 'begen' ? 'Beğendim olarak kaydedildi' : 'Beğenmedim olarak kaydedildi';
 // Beğendim / Beğenmedim / Favori: dokununca hemen kaydedilir, pencere kapanır; yanlışlıkla basıldıysa bildirimde "Geri al".
 // "Bize dokundu" formu açıksa yazılanlar kaybolmasın diye pencere açık kalır, onay pencerede görünür.
