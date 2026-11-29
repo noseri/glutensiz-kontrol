@@ -277,6 +277,10 @@ async def main():
         await ara(a, 'pinar'); await bitti(a)
         satir = a.locator('.li[data-ln] .tx').first
         await satir.click(); await a.wait_for_selector(DLG + '[open]')
+        await a.keyboard.press('Escape'); await a.wait_for_timeout(300)
+        f = await a.evaluate("(() => { const e = document.activeElement; return [e.className, !!e.closest('.li[data-ln]')]; })()")
+        check('pencere kapanınca odak dokunulan ürün satırına döner (ekran okuyucu)', f == ['tpk', True], f)
+        await satir.click(); await a.wait_for_selector(DLG + '[open]')
         await geri(a)
         check('pencere açıkken geri: yalnızca pencere kapanır, arama yerinde', not await a.locator(DLG + '[open]').count() and
               await a.input_value('#q') == 'pinar' and (await durum(a)).get('gk') == 'ara')
@@ -311,6 +315,10 @@ async def main():
             await a.evaluate(nereye)  # pencere açıkken sayfa bir yerde dursun
             await a.click('dialog[open] .btn'); await a.wait_for_timeout(1500)
             return await a.evaluate(OLC)
+        await a.locator('[data-duzelt]').first.click(); await a.wait_for_selector('dialog.sheet[open]'); await a.wait_for_timeout(300)
+        f = await a.evaluate("(() => { const e = document.activeElement; return [e.id, getComputedStyle(e).outlineStyle]; })()")
+        check('düzeltme penceresi açılınca odak başlıkta (koca halka yok, klavye açılmaz)', f == ['addH', 'none'], f)
+        await a.click('dialog.sheet[open] [data-kapat]'); await a.wait_for_timeout(300)
         o = await ekle_olc('Gezinti Deneme', 'Aşağıdan', "(() => { const k = document.querySelector('article.v-us'); scrollTo(0, Math.max(0, k.getBoundingClientRect().top + scrollY - innerHeight + 30)); })()")
         check('aşağıda kalan yeni satır gösterilir, "Yeni arama" ve bildirimin üstünde', o and o[0] >= o[2] - 1 and o[1] <= o[3] + 1, o)
         await a.wait_for_timeout(2500)

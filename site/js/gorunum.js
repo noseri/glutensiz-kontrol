@@ -7,7 +7,7 @@ function recentGet(){
 function recentSave(q){
   q = String(q || '').trim().replace(/\s+/g, ' ');
   const n = norm(q);
-  if (q.length < 2 || q.length > 40 || !n) return;
+  if (q.length < 2 || q.length > 40 || !n || n === st.sonucsuz) return;
   lsSet('gk-son', JSON.stringify([q].concat(recentGet().filter(x => norm(x) !== n)).slice(0, 6)));
 }
 function recentRow(){
@@ -43,7 +43,7 @@ function weekChanges(){
     ((CAT[x.c] || {}).n ? ' <span class="cn">· ' + esc(CAT[x.c].n) + '</span>' : '') + '</li>';
   const items = e.added.slice(0, 8).map(x => row(x, true)).join('') + e.removed.slice(0, 8).map(x => row(x, false)).join('');
   const more = e.added.length > 8 || e.removed.length > 8 ? '<p class="more">Tamamı aşağıda, “Son değişiklikler” bölümünde.</p>' : '';
-  return '<div class="sec"><span>Bu hafta değişenler</span><span>' + fmtDate(e.date) + '</span></div>' +
+  return '<div class="sec" role="heading" aria-level="2"><span>Bu hafta değişenler</span><span>' + fmtDate(e.date) + '</span></div>' +
     '<div class="card wk"><p class="wk-h"><b>' + e.added.length + '</b> satır eklendi · <b>' + e.removed.length + '</b> satır çıkarıldı</p><ul class="chg">' + items + '</ul>' + more + '</div>';
 }
 function home(){
@@ -52,7 +52,7 @@ function home(){
   let h = recentRow() + legend() + weekChanges() + tpHome() + usHome();
   const af = afNotes(st.dom);
   if (st.dom === 'ilac') h += ilacFirms();
-  h += '<div class="sec"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + cats.map(catTile).join('') + '</div>';
+  h += '<div class="sec" role="heading" aria-level="2"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + cats.map(catTile).join('') + '</div>';
   if (af.length) h += '<details class="fold"><summary>Ankara’nın “tüm markalar serbest” dediği kategoriler</summary><div class="fbody">' + af.map(n => '<p><b>' + esc(CAT[n.c].n) + ':</b> ' + esc(n.t) + '</p>').join('') + '<p class="small">Bu kategorilerde listede adı geçmeyen markalar da Ankara listesine göre serbest sayılıyor.</p></div></details>';
   h += infoBlocks();
   out.innerHTML = h;
@@ -65,7 +65,7 @@ function ilacFirms(){
     const s = groupStatus(b, 'ilac-firma');
     return '<div class="crow"><div class="chead"><span class="cname">' + esc(BN[b] || b) + '</span>' + chip(s) + '</div><ul class="ls">' + ls.map(l => lineRow(l, [])).join('') + '</ul></div>';
   }).join('');
-  return '<div class="sec"><span>Tüm ilaçları glutensiz sayılan firmalar</span></div><article class="card v-ok"><div class="verdict"><span class="dot">' + ICON.ok2 + '</span><div><p class="vt">Kutudaki üretici firmaya bakın</p><p class="vs">İlaç adı listede yoksa bile üreticisi bu firmalardansa dernek(ler) glutensiz sayıyor.</p></div></div><div class="cats">' + rows + '</div></article>';
+  return '<div class="sec" role="heading" aria-level="2"><span>Tüm ilaçları glutensiz sayılan firmalar</span></div><article class="card v-ok"><div class="verdict"><span class="dot">' + ICON.ok2 + '</span><div><p class="vt" role="heading" aria-level="2">Kutudaki üretici firmaya bakın</p><p class="vs">İlaç adı listede yoksa bile üreticisi bu firmalardansa dernek(ler) glutensiz sayıyor.</p></div></div><div class="cats">' + rows + '</div></article>';
 }
 function infoBlocks(){
   const s = D.sources;
@@ -80,7 +80,7 @@ function infoBlocks(){
       '<p><b>iPhone:</b> Safari’de açın → Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>' +
       '<p><b>Android:</b> Chrome’da açın → sağ üstteki menü → <b>Ana ekrana ekle</b> (ya da <b>Uygulamayı yükle</b>).</p>' +
       '<p class="small">Bir kez açtıktan sonra liste telefona kaydedilir; markette internet çekmese de arama çalışır. İnternet varken her açılışta güncel liste alınır.</p></div></details>';
-  return '<div class="sec"><span>Kaynaklar ve diğer bölümler</span></div>' + inst +
+  return '<div class="sec" role="heading" aria-level="2"><span>Kaynaklar ve diğer bölümler</span></div>' + inst +
     '<details class="fold"><summary>Son değişiklikler</summary><div class="fbody">' + chHtml + '</div></details>' +
     '<details class="fold"><summary>Kaynak listeler ve son güncelleme tarihleri</summary><div class="fbody"><div class="src-l">' + src + '</div><p class="small">Tarihler derneklerin sitesindeki sayfanın son düzenlenme tarihidir.</p></div></details>' +
     '<details class="fold"><summary>Ek kaynaklar (bilgi amaçlı, onay yerine geçmez)</summary><div class="fbody">' +
@@ -125,7 +125,7 @@ function results(q){
   }
   // bizim listemizdeki eşleşmeler (tüm sekmelerde)
   const us = searchUs(q);
-  const usBlock = us.length ? '<div class="sec"><span>Bizim listemiz</span><span>' + us.length + '</span></div>' + usCard(us.slice(0, 30)) : '';
+  const usBlock = us.length ? '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + us.length + '</span></div>' + usCard(us.slice(0, 30)) : '';
   const addLine = KIS() ? '<p class="addline"><button class="lnk us" data-ekle="' + esc(q.trim()) + '">＋ Aradığınız ürün yoksa listemize ekleyin</button></p>' : '';
   // kategori adıyla eşleşme
   const catOnly = r.cats.length && !r.brands.some(b => r.score(b) <= 1);
@@ -133,22 +133,22 @@ function results(q){
     const best = r.cats.slice().sort((a, b) => (a.nn.split(' ')[0] === r.qt[0] ? 0 : 1) - (b.nn.split(' ')[0] === r.qt[0] ? 0 : 1) || a.nn.length - b.nn.length)[0];
     const others = r.cats.filter(c => c !== best);
     st.cat = best.id;
-    out.innerHTML = h + usBlock + catView(best.id, true) + (others.length ? '<div class="sec"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + addLine;
+    out.innerHTML = h + usBlock + catView(best.id, true) + (others.length ? '<div class="sec" role="heading" aria-level="2"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + addLine;
     return;
   }
   const exact = r.brands.filter(b => r.score(b) === 0);
   const strong = r.brands.filter(b => r.score(b) <= 2);
   const weak = r.brands.filter(b => r.score(b) === 3);
-  const catHtml = r.cats.length ? '<div class="sec"><span>Kategori</span></div><div class="grid">' + r.cats.slice(0, 6).map(catTile).join('') + '</div>' : '';
+  const catHtml = r.cats.length ? '<div class="sec" role="heading" aria-level="2"><span>Kategori</span></div><div class="grid">' + r.cats.slice(0, 6).map(catTile).join('') + '</div>' : '';
   if (!exact.length) h += catHtml;
   if (r.brands.length){
     const cards = strong.length ? strong : weak;
     const rest = strong.length ? weak : [];
-    h += '<div class="sec"><span><b>' + cards.length + '</b> marka</span><span>' + DOMAINS.find(d => d[0] === st.dom)[1] + '</span></div>';
+    h += '<div class="sec" role="heading" aria-level="2"><span><b>' + cards.length + '</b> marka</span><span>' + DOMAINS.find(d => d[0] === st.dom)[1] + '</span></div>';
     cards.slice(0, 30).forEach(b => { h += brandCard(b, r.res.get(b), r.qt, st.open.has(b)); });
     if (cards.length > 30) h += '<p class="small">İlk 30 marka gösteriliyor; aramayı daraltın.</p>';
     if (rest.length){
-      h += '<div class="sec"><span>Ürün adında geçenler</span><span>' + rest.length + '</span></div><div class="card">' +
+      h += '<div class="sec" role="heading" aria-level="2"><span>Ürün adında geçenler</span><span>' + rest.length + '</span></div><div class="card">' +
         rest.slice(0, 40).map(b => {
           const ls = r.res.get(b), cs = [...new Set(ls.map(l => l.c))];
           const so = {both:0, mixed:1, part:2, ist:3, ank:3, read:4, warn:5};
@@ -158,25 +158,27 @@ function results(q){
     }
   }
   const none = !r.brands.length && !r.cats.length;
+  st.sonucsuz = null;  // hiçbir yerde sonucu olmayan arama son aramalara yazılmaz (aşağıda)
   if (!none) h += usBlock;
   if (exact.length) h += catHtml;
   if (st.dom === 'ilac' && r.brands.length) h += ilacFirms();
   if (r.loose.length){
-    h += '<div class="sec"><span>Notlarda geçiyor</span></div><div class="card"><div class="cats">' + r.loose.slice(0, 8).map(l => '<div class="crow"><div class="chead"><span class="cname">' + esc(CAT[l.c].n) + '</span></div><ul class="ls">' + lineRow(l, r.qt) + '</ul></div>').join('') + '</div></div>';
+    h += '<div class="sec" role="heading" aria-level="2"><span>Notlarda geçiyor</span></div><div class="card"><div class="cats">' + r.loose.slice(0, 8).map(l => '<div class="crow"><div class="chead"><span class="cname">' + esc(CAT[l.c].n) + '</span></div><ul class="ls">' + lineRow(l, r.qt) + '</ul></div>').join('') + '</div></div>';
   }
   let other = [];
   if (none){
     const sg = suggestions(r.qn);
     other = DOMAINS.filter(d => d[0] !== st.dom).map(d => [d, LN.filter(l => l.d === d[0] && r.qt.every(t => l.nn.split(' ').some(w => w.startsWith(t)))).length]).filter(x => x[1]);
+    if (!other.length && !us.length) st.sonucsuz = norm(q);  // başka sekmede de, bizim listede de yok
     h += usBlock;
     if (other.length){
       // sekme elle seçildi; burada yok ama başka listelerde var: kırmızı karar verme
-      h += '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.eye + '</span><div><p class="vt">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === st.dom)[1] + ' listesinde yok</p><p class="vs">Başka listelerde sonuç var:</p></div></div>' +
+      h += '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === st.dom)[1] + ' listesinde yok</p><p class="vs">Başka listelerde sonuç var:</p></div></div>' +
         '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div></article>';
     } else {
     h += '<article class="card v-no"><div class="verdict"><span class="dot">' + ICON.no + '</span><div>' +
-      (us.length ? '<p class="vt">“' + esc(q.trim()) + '” dernek listelerinde yok</p><p class="vs"><b class="k">Derneklerde bulunamadı</b> · Yalnızca bizim listemizde var (yukarıda).</p>'
-        : '<p class="vt">“' + esc(q.trim()) + '” hiçbir listede yok</p><p class="vs"><b class="k">Hiçbir listede bulunamadı</b> · Kuralınıza göre almıyorsunuz.</p>') + '</div></div>' +
+      (us.length ? '<p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” dernek listelerinde yok</p><p class="vs"><b class="k">Derneklerde bulunamadı</b> · Yalnızca bizim listemizde var (yukarıda).</p>'
+        : '<p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” hiçbir listede yok</p><p class="vs"><b class="k">Hiçbir listede bulunamadı</b> · Kuralınıza göre almıyorsunuz.</p>') + '</div></div>' +
       (sg.length ? '<div class="empty" style="padding-top:0">Yazım farkı olabilir — bunu mu demek istediniz?</div><div class="sugg">' + sg.map(s => '<button class="sg" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' : '') +
       (other.length ? '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div>' : '') +
       (KIS() && !us.length ? addBtn(q.trim(), '“' + q.trim() + '” ürününü listemize ekle') : '') +
@@ -206,7 +208,7 @@ function catView(id, fromSearch){
   if (!fromSearch) h += usCatBlock(c);  // aramadan gelindiyse eşleşmeler zaten yukarıda
   const block = (key, title) => {
     if (!sec[key].length) return '';
-    return '<div class="sec"><span>' + title + '</span><span>' + sec[key].length + '</span></div><div class="card">' +
+    return '<div class="sec" role="heading" aria-level="2"><span>' + title + '</span><span>' + sec[key].length + '</span></div><div class="card">' +
       sec[key].map(b => {
         const lst = bs.get(b).slice().sort(lineOrder);
         const open = st.open.has(id + '|' + b);

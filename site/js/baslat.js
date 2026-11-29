@@ -75,6 +75,20 @@ function kirlet(e){
 }
 ['input', 'change', 'click'].forEach(t => document.addEventListener(t, kirlet, true));
 document.addEventListener('close', e => { if (e.target.dataset) delete e.target.dataset.kirli; }, true);
+// pencere kapanınca odak onu açan yere döner: ekran okuyucu kaldığı yerden devam eder (dokunmatikte iz bırakmaz)
+let sonDokunulan = null;
+document.addEventListener('pointerdown', e => { if (!e.target.closest('dialog')) sonDokunulan = e.target; }, true);
+document.addEventListener('close', e => {
+  if (e.target.tagName !== 'DIALOG') return;
+  setTimeout(() => {  // tarayıcının kendi odak dönüşünden sonra; o zaten bir yere koyduysa dokunulmaz
+    const a = document.activeElement, t = sonDokunulan;
+    if ((a && a !== document.body) || !t || document.querySelector('dialog[open]')) return;
+    const satir = t.closest && t.closest('.li[data-ln], .us-it[data-us]');
+    const hedef = satir ? document.querySelector(satir.dataset.ln ? '.li[data-ln="' + satir.dataset.ln + '"] .tpk' : '.us-it[data-us="' + satir.dataset.us + '"] .tpk')
+      : (document.contains(t) && t.closest ? t.closest('button, a[href], input, summary') : null);
+    if (hedef) hedef.focus({preventScroll: true});
+  }, 0);
+}, true);
 window.addEventListener('popstate', () => {
   clearTimeout(tmr); clearTimeout(geriT);
   const biz = bizGeri; bizGeri = false;

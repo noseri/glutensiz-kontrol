@@ -95,6 +95,8 @@ Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler
 
 Yerelde: `npm ci --prefix tests` ve `pip install playwright`, sonra `bash tests/calistir.sh` (tek bir test için adını ekleyin: `bash tests/calistir.sh test_tepki`).
 
+Kapsamlı arayüz denetimi (karar vermez, rapor üretir; yayını durdurmaz): `bash tests/calistir.sh denetim`. Bütün ekranları ve pencereleri açık, koyu ve yüksek kontrast temada gezer; erişilebilirlik, dokunma alanı (en az 44 px), taşma, dar ekran ve büyük yazı, yatay telefon, odak dönüşü, hız (gerçek listeyle, yavaş işlemci dahil) ve aramanın Türkçe harf / yazım hatası davranışını yazdırır.
+
 ## Telegram ya da anlık bildirim (isteğe bağlı)
 
 E-posta bildirimi kendiliğinden çalışır. Değişiklikleri Telegram'dan da almak için:

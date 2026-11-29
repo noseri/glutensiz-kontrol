@@ -110,7 +110,7 @@ function addBtn(q, label){
   return '<button class="addb" data-ekle="' + esc(q || '') + '">' + ICON.plus + '<span>' + esc(label || 'Listemize ürün ekle') + '</span></button>';
 }
 function usCard(items){
-  return '<article class="card v-us"><div class="verdict"><span class="dot">' + ICON.us + '</span><div><p class="vt">Bizim listemizde</p><p class="vs"><b class="k">Sizin eklediğiniz</b> · dernek onayı değil</p></div></div>' +
+  return '<article class="card v-us"><div class="verdict"><span class="dot">' + ICON.us + '</span><div><p class="vt" role="heading" aria-level="2">Bizim listemizde</p><p class="vs"><b class="k">Sizin eklediğiniz</b> · dernek onayı değil</p></div></div>' +
     '<div class="cats">' + items.map(it => usRow(it)).join('') + '</div></article>';
 }
 function usHistory(dom){
@@ -125,7 +125,7 @@ function usHome(){
   const mine = US.urunler.filter(it => it.alan === st.dom);
   const otherN = US.urunler.length - mine.length;
   const lim = st.usAll ? 999 : 5;
-  let h = '<div class="sec"><span>Bizim listemiz</span><span>' + (mine.length || '') + '</span></div><article class="card v-us">';
+  let h = '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + (mine.length || '') + '</span></div><article class="card v-us">';
   if (US.hata && US.kaynak) h += '<div class="us-off">Sunucuya şu an ulaşılamıyor; telefondaki son liste gösteriliyor.</div>';
   const gec = mine.filter(kontrolGecti).length;
   if (gec) h += '<div class="us-kz">' + ICON.warn + '<span>' + gec + ' ürünün yeniden kontrol zamanı geldi: paketini okuyup “Kontrol ettim”e dokunun.</span></div>';
@@ -142,7 +142,7 @@ function usHome(){
 function usCatBlock(c){
   if (!KIS()) return '';
   const its = US.urunler.filter(it => it.alan === c.d && it.kn && (it.kn === c.nn || it.kn.startsWith(c.nn + ' ') || c.nn.startsWith(it.kn + ' ')));
-  return its.length ? '<div class="sec"><span>Bizim listemiz</span><span>' + its.length + '</span></div>' + usCard(its) : '';
+  return its.length ? '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + its.length + '</span></div>' + usCard(its) : '';
 }
 // şifre ve kişisel verilerin bu telefondaki kopyası silinir
 function forgetKey(){

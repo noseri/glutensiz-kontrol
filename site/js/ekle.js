@@ -150,6 +150,7 @@ function openAdd(q, noFocus){
   document.documentElement.classList.add('modal');
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
   if (!p.marka && !noFocus) el('marka').focus();
+  else { const h = dlg.querySelector('#addH'); h.tabIndex = -1; h.focus({preventScroll: true}); }
 }
 // düzelt: aynı form, kaydın bilgileriyle dolu
 function openEdit(id){

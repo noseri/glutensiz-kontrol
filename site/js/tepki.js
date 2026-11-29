@@ -286,7 +286,7 @@ function tpHome(){
   if (!KIS()) return '';
   const g = tpGroups(st.dom);
   const total = new Set([].concat(g.dokundu, g.ikimiz, g.favori, g.begen, g.begenme).map(p => p.key)).size;
-  const h = '<div class="sec"><span>Tepkilerimiz</span><span>' + (total || '') + '</span></div><article class="card">';
+  const h = '<div class="sec" role="heading" aria-level="2"><span>Tepkilerimiz</span><span>' + (total || '') + '</span></div><article class="card">';
   if (!total) return h + '<div class="us-e">Bir ürünün satırına dokunarak beğendim, beğenmedim, favori ya da “bize dokundu” diyebilirsiniz. Kimin ne dediği burada toplanır.</div></article>';
   const tab = st.tpTab && g[st.tpTab] && g[st.tpTab].length ? st.tpTab : TPT.find(([k]) => g[k].length)[0];
   return h + '<div class="tp-tabs" role="group" aria-label="Tepki türü">' +

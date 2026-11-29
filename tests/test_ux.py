@@ -49,9 +49,9 @@ async def main():
         await pg.click('.tab[data-dom=gida]'); await pg.wait_for_timeout(150)
         # C) son aramalar
         await ara(pg, 'pinar'); await pg.press('#q', 'Enter'); await pg.wait_for_timeout(150)
-        await ara(pg, 'nivea'); await pg.click('#clear'); await pg.wait_for_timeout(250)
+        await ara(pg, 'sütaş'); await pg.click('#clear'); await pg.wait_for_timeout(250)  # sonucu olan bir arama (sonuçsuzlar yazılmaz)
         chips = await pg.locator('.recent .sg').all_inner_texts()
-        check('son aramalar: en yeni başta, yinelenmeden', chips[:3] == ['nivea', 'pinar', 'parol'], chips)
+        check('son aramalar: en yeni başta, yinelenmeden', chips[:3] == ['sütaş', 'pinar', 'parol'], chips)
         await pg.click('.recent .sg >> text=pinar'); await pg.wait_for_timeout(300)
         check('çipe dokununca arama yapılıyor', await pg.input_value('#q') == 'pinar' and await pg.locator('article.card').count() > 0)
         await pg.click('#clear'); await pg.wait_for_timeout(200)
@@ -87,8 +87,20 @@ async def main():
           return [Math.round(c.measureText(i.placeholder).width), Math.round(ic)]; }""")
         check('arama ipucu kesilmiyor', fits[0] < fits[1] - 20, fits)
         await pg.set_viewport_size({'width': 390, 'height': 844})
+        # K) yazım farkı: kategori adları da önerilir; sonuçsuz arama son aramalara yazılmaz
+        await ara(pg, 'makrna'); await pg.press('#q', 'Enter'); await pg.wait_for_timeout(250)
+        o = await pg.locator('main .sugg .sg[data-q]').all_inner_texts()
+        check('yazım farkında kategori de önerilir ("makrna" → önce Makarna)', o[:2] == ['Makarna', 'Makarna sosu'], o)
+        await ara(pg, 'pnar'); await pg.press('#q', 'Enter'); await pg.wait_for_timeout(250)
+        o = await pg.locator('main .sugg .sg[data-q]').all_inner_texts()
+        check('kısa kategori sözcükleri öneriyi kirletmez ("pnar" → yalnız Pınar)', o == ['Pınar'], o)
+        son = await pg.evaluate("JSON.parse(localStorage.getItem('gk-son') || '[]')")
+        check('sonuçsuz aramalar son aramalara yazılmaz', 'makrna' not in son and 'pnar' not in son, son)
+        await pg.locator('main .sugg .sg[data-q]').first.click(); await pg.wait_for_timeout(300)
+        check('öneriye dokununca o arama yapılır', await pg.input_value('#q') == 'Pınar' and await pg.locator('article.card').count() > 0)
+        await pg.click('#clear'); await pg.wait_for_timeout(200)
         # I) erişilebilirlik
-        for label, setup in [('ana sayfa', None), ('arama', 'pinar yogurt')]:
+        for label, setup in [('ana sayfa', None), ('arama', 'pinar yogurt'), ('sonuçsuz arama', 'zzqxw')]:
             if setup: await ara(pg, setup)
             v = await axe_ihlal(pg)
             check('axe ' + label + ': ihlal yok', not v, v)

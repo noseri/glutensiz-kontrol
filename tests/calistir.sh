@@ -74,6 +74,8 @@ calistir test_kontrol.py sunucu tohum
 calistir test_gezinti.py sunucu tohum
 calistir test_gorunum.py
 calistir test_sw.py
+# denetim: kapsamlı arayüz denetimi; karar vermez, rapor üretir. Yalnızca adıyla çağrılınca: bash tests/calistir.sh denetim
+[[ "$secilen" == *" denetim "* ]] && calistir denetim.py sunucu tohum
 calistir duman.py
 
 echo; echo "== Özet"; printf '%s\n' "${ozet[@]}"

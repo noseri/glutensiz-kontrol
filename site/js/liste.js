@@ -96,7 +96,14 @@ function suggestions(qn){
     const d = Math.min(lev(qc, n), lev(qc, n.slice(0, qc.length)) + (n.length > qc.length ? 0 : 9));
     if (d <= lim && !seen.has(BN[b])) { seen.add(BN[b]); outS.push([d, BN[b]]); }
   }
-  return outS.sort((a, b) => a[0] - b[0]).slice(0, 6).map(x => x[1]);
+  for (const c of D.cats){
+    if (c.d !== st.dom || !(CATL[c.id] || []).length || seen.has(c.n)) continue;
+    const lim = qc.length >= 7 ? 2 : 1;
+    // kategori adındaki sözcüklerden biri yazılana yakınsa (kısa sözcükler gürültü yapmasın: "pnar" → "nar" önerilmez)
+    const d = Math.min(...c.nn.split(' ').filter(w => w.length >= qc.length - lim + 1).map(w => Math.min(lev(qc, w), lev(qc, w.slice(0, qc.length)) + (w.length > qc.length ? 0 : 9))), 99);
+    if (d <= lim){ seen.add(c.n); outS.push([d, c.n]); }
+  }
+  return outS.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length).slice(0, 6).map(x => x[1]);  // eşit yakınlıkta kısa ad önce ("Makarna", sonra "Makarna sosu")
 }
 function verdictFor(sts){
   if (sts.includes('both') || sts.includes('mixed')) return 'ok';
@@ -157,7 +164,7 @@ function brandCardShell(b, v, ic, title, sub, cs, byC, toks, full, sartli){
       notes.map(n => '<div class="note' + (n.af ? ' af' : '') + '"><span class="src">' + SRC[n.s] + '</span>' + esc(n.t) + '</div>').join('') + '</div>';
   });
   const moreBtn = cs.length > limit ? '<button class="more" data-brand="' + esc(b) + '">Tüm kategoriler (' + cs.length + ')</button>' : '';
-  return '<article class="card v-' + v + '"><div class="verdict"><span class="dot">' + ic + '</span><div><p class="vt">' + esc(BN[b] || b) + '</p><p class="vs"><b class="k">' + title + '</b>' + (sartli ? '<span class="sart">Şartlı</span>' : '') + (sub ? ' · ' + sub : '') + '</p></div></div>' + repLink(b, v) + '<div class="cats">' + rows + '</div>' + moreBtn + '</article>';
+  return '<article class="card v-' + v + '"><div class="verdict"><span class="dot">' + ic + '</span><div><p class="vt" role="heading" aria-level="2">' + esc(BN[b] || b) + '</p><p class="vs"><b class="k">' + title + '</b>' + (sartli ? '<span class="sart">Şartlı</span>' : '') + (sub ? ' · ' + sub : '') + '</p></div></div>' + repLink(b, v) + '<div class="cats">' + rows + '</div>' + moreBtn + '</article>';
 }
 function catCounts(c){
   const bs = new Map();
