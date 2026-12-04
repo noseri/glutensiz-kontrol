@@ -15,6 +15,7 @@ CATS = [
     ('baharat', 'Baharat', 'gida', 'baharat', [r'^baharat']),
     ('bal', 'Bal', 'gida', 'bal', [r'^bal\b']),
     ('balik', 'Balık', 'gida', 'et', [r'^balik']),
+    ('bebek', 'Bebek ve anne ürünleri', 'gida', 'bebek', []),   # yalnızca Çölyak Hastaları Derneği listesinde
     ('alkollu', 'Alkollü içkiler (bira, rakı, votka, cin)', 'gida', 'alkol',
      [r'^bira\b', r'^raki\b', r'^ickiler', r'^raki votka']),
     ('sarap', 'Şarap', 'gida', 'alkol', [r'^sarap']),
@@ -50,6 +51,7 @@ CATS = [
     ('aromali-sut', 'Meyve aromalı süt', 'gida', 'sut', [r'^meyve aromali sut']),
     ('bitkisel-icecek', 'Gazlı ve bitkisel içecekler', 'gida', 'icecek', [r'^gazli', r'^badem sutu']),
     ('maden-suyu', 'Maden suyu', 'gida', 'icecek', [r'^maden suyu']),
+    ('toz-icecek', 'Toz içecekler', 'gida', 'icecek', []),   # yalnızca Çölyak Hastaları Derneği listesinde
     ('misir-gevregi', 'Mısır gevreği', 'gida', 'atistirmalik', [r'^misir gevreg']),
     ('misir-nisastasi', 'Mısır nişastası', 'gida', 'un', [r'^misir nisasta']),
     ('misir-unu', 'Mısır unu', 'gida', 'un', [r'^misir unu']),
@@ -64,6 +66,7 @@ CATS = [
     ('karabugday', 'Karabuğday (greçka) ve unu', 'gida', 'un', [r'^karabugday']),
     ('karbonat', 'Karbonat', 'gida', 'pasta-malz', [r'^karbonat']),
     ('karton-bardak', 'Karton bardak', 'gida', 'diger', [r'^karton bardak']),
+    ('diger-gida', 'Diğer ürünler', 'gida', 'diger', []),   # yalnızca Çölyak Hastaları Derneği listesinde
     ('kaymak', 'Kaymak', 'gida', 'sut', [r'^kaymak']),
     ('keciboynuzu', 'Keçiboynuzu (un, öz)', 'gida', 'un', [r'^keciboynuzu']),
     ('kefir', 'Kefir', 'gida', 'sut', [r'^kefir']),
@@ -177,7 +180,7 @@ CAT_WORDS = {
     'kuruyemis': 'kuruyemis', 'misir-gevregi': 'misir gevregi', 'dis-macunu': 'dis macunu macunlari',
     'deodorant': 'deodorant', 'sampuan': 'sampuan sampuanlari', 'atistirmalik': 'atistirmalik atistirmaliklar',
     'karabugday': 'karabugday unu', 'keciboynuzu': 'keciboynuzu unu', 'hindistan-cevizi': 'hindistan cevizi',
-    'jambon': 'jambon', 'pasta': 'pasta', 'sutlu-tatli': 'sutlu tatli tatlilari', 'pestil': 'pestil pestili kome',
+    'jambon': 'jambon', 'pasta': 'pasta', 'bebek': 'bebek mama mamasi mamalari', 'toz-icecek': 'toz icecek icecegi', 'sutlu-tatli': 'sutlu tatli tatlilari', 'pestil': 'pestil pestili kome',
 }
 
 GENERIC_WORDS = set('''

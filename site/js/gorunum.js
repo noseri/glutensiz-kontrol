@@ -25,7 +25,8 @@ function legend(){
   const rows = [
     ['v-ok', ICON.ok2, 'İki listede', 'Yeşil — iki listede de', 'Önceliğiniz: hem İstanbul hem Ankara onaylı.'],
     ['v-one', ICON.ok, 'Tek listede', 'Sarı — tek listede', 'Yalnızca bir dernek onaylı: paketi inceleyerek alın.'],
-    ['v-no', ICON.no, 'Listede yok', 'Kırmızı — hiçbir listede yok', 'Kuralınıza göre almıyorsunuz.']
+    ['v-no', ICON.no, 'Listede yok', 'Kırmızı — hiçbir listede yok', 'Kuralınıza göre almıyorsunuz.'],
+    ['v-bilgi', ICON.info, 'Bilgi', 'Gri — yalnız Çölyak Hastaları listesinde', 'Üçüncü dernek bilgi içindir, rengi değiştirmez. Bu dernek bir ürüne “gluten içerir” diyorsa o ürün yeşil görünmez.']
   ];
   if (KIS()) rows.push(['v-us', ICON.us, 'Bizim listemiz', 'Mavi — bizim listemiz', 'Sizin eklediğiniz ürünler; dernek onayı değil. Kimin, ne zaman eklediği yazılı.']);
   return '<details class="key"' + (st.keyOpen ? ' open' : '') + '><summary><span class="kg">' +
@@ -67,9 +68,54 @@ function ilacFirms(){
   }).join('');
   return '<div class="sec" role="heading" aria-level="2"><span>Tüm ilaçları glutensiz sayılan firmalar</span></div><article class="card v-ok"><div class="verdict"><span class="dot">' + ICON.ok2 + '</span><div><p class="vt" role="heading" aria-level="2">Kutudaki üretici firmaya bakın</p><p class="vs">İlaç adı listede yoksa bile üreticisi bu firmalardansa dernek(ler) glutensiz sayıyor.</p></div></div><div class="cats">' + rows + '</div></article>';
 }
+// ---- mekânlar (dernek listelerinden; karşılaştırma yapılmaz)
+const okUrl = u => /^https?:\/\//i.test(u || '');
+const cumle = t => /[a-zçğıöşü]/.test(t) ? t : t.toLocaleLowerCase('tr').replace(/^./, c => c.toLocaleUpperCase('tr'));   // "GLUTENSİZ TOST" → "Glutensiz tost"
+const TELRX = /(?:\+?90[\s-]*)?\(?0?\s*\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{2}[\s.-]*\d{2}/g;
+function ankVenue(v){
+  const tel = [], not = [];
+  (v.details || []).forEach(d => {
+    const m = d.match(TELRX);
+    if (m && /^\s*(tel|gsm|cep)?\s*:?[\s\d()+.-]*$/i.test(d.replace(TELRX, ''))) m.forEach(x => { const dg = x.replace(/\D/g, ''); tel.push([x.trim(), dg.length === 10 ? '0' + dg : dg]); });
+    else not.push(d);
+  });
+  return {ad: v.name, yer: '', sube: '', kurum: '', adres: '', harita: '', tel, not, tam: false};
+}
+function venueCard(v, grp){
+  const tel = (v.tel || []).map(t => '<a class="vn-t" href="tel:' + esc(String(t[1]).replace(/[^\d+]/g, '')) + '">' + ICON.tel + '<span>' + esc(t[0]) + '</span></a>').join('');
+  const map = okUrl(v.harita), adr = v.adres || (map ? 'Haritada aç' : '');
+  const adres = adr ? (map ? '<a class="vn-a" href="' + esc(v.harita) + '" target="_blank" rel="noopener">' : '<span class="vn-a">') + ICON.pin + '<span>' + esc(adr) + '</span>' + (map ? '</a>' : '</span>') : '';
+  const yer = grp ? [v.yer, v.grp].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' · ') : '';
+  return '<div class="vn"><div class="vn-h"><b>' + esc(v.ad) + '</b>' + (v.sube ? '<span class="vn-s">' + esc(v.sube) + '</span>' : '') +
+    (v.tam ? '<span class="vn-tam">Bütün ürünleri glutensiz</span>' : '') + '</div>' +
+    (yer ? '<span class="vn-k">' + esc(yer) + '</span>' : '') + (v.kurum ? '<span class="vn-k">' + esc(v.kurum) + '</span>' : '') +
+    (v.not || []).map(n => '<span class="vn-n">' + esc(cumle(n)) + '</span>').join('') + adres + tel + '</div>';
+}
+function venueFold(title, list, open, note){
+  list = list || [];
+  if (!list.length) return '';
+  const by = new Map();
+  list.forEach(v => { const k = v.yer || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(v); });
+  const body = [...by.entries()].map(([k, vs]) => (k ? '<p class="vn-g">' + esc(k) + '<span>' + vs.length + '</span></p>' : '') + vs.map(v => venueCard(v)).join('')).join('');
+  return '<details class="fold2"' + (open ? ' open' : '') + '><summary>' + esc(title) + ' <span class="small">(' + list.length + ')</span></summary>' +
+    (note ? '<p class="small">' + esc(note) + '</p>' : '') + body + '</details>';
+}
+function allVenues(){
+  if (D._vn) return D._vn;
+  const ex = D.extras || {};
+  return (D._vn = (ex.chd_mekan || []).map(v => Object.assign({grp: 'İstanbul'}, v))
+    .concat((ex.chd_kafe || []).map(v => Object.assign({grp: 'Belediye kafesi'}, v)))
+    .concat((ex.mekan || []).map(v => Object.assign(ankVenue(v), {grp: 'Ankara'}))));
+}
+function venueHits(qt){
+  return allVenues().filter(v => {
+    const w = v._w || (v._w = norm([v.ad, v.sube, v.yer, v.kurum, v.adres, v.grp].concat(v.not || []).join(' ')).split(' '));
+    return qt.every(t => w.some(x => x.startsWith(t)));
+  });
+}
 function infoBlocks(){
   const s = D.sources;
-  const src = ['ist', 'ank'].map(k => s[k].pages.map(p => '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><span><b>' + esc(s[k].city) + '</b> · ' + esc(p.title) + '</span><span>' + fmtDate(p.modified) + '</span></a>').join('')).join('');
+  const src = ['ist', 'ank', 'chd'].filter(k => s[k]).map(k => s[k].pages.map(p => '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><span><b>' + esc(k === 'chd' ? 'Çölyak Hastaları' : s[k].city) + '</b> · ' + esc(p.title) + '</span><span>' + fmtDate(p.modified) + '</span></a>').join('')).join('');
   const ch = D.changes || [];
   const chHtml = ch.length ? ch.map(e => '<p><b>' + fmtDate(e.date) + '</b></p><ul class="chg">' +
       e.added.slice(0, 40).map(x => '<li>+ <span class="src">' + SRC[x.s] + '</span> ' + esc(x.t) + '</li>').join('') +
@@ -82,18 +128,21 @@ function infoBlocks(){
       '<p class="small">Bir kez açtıktan sonra liste telefona kaydedilir; markette internet çekmese de arama çalışır. İnternet varken her açılışta güncel liste alınır.</p></div></details>';
   return '<div class="sec" role="heading" aria-level="2"><span>Kaynaklar ve diğer bölümler</span></div>' + inst +
     '<details class="fold"><summary>Son değişiklikler</summary><div class="fbody">' + chHtml + '</div></details>' +
-    '<details class="fold"><summary>Kaynak listeler ve son güncelleme tarihleri</summary><div class="fbody"><div class="src-l">' + src + '</div><p class="small">Tarihler derneklerin sitesindeki sayfanın son düzenlenme tarihidir.</p></div></details>' +
+    '<details class="fold"><summary>Kaynak listeler ve son güncelleme tarihleri</summary><div class="fbody"><div class="src-l">' + src + '</div><p class="small">Tarihler derneklerin sitesindeki sayfanın son düzenlenme tarihidir; Çölyak Hastaları Derneği sitesi tarih vermediği için onda içeriğin son değiştiği haftadır. İstanbul: Çölyakla Yaşam Derneği · Ankara: Çölyak Derneği · Çölyak Hastaları: Çölyak Hastaları Yardımlaşma ve Dayanışma Derneği (İstanbul).</p></div></details>' +
     '<details class="fold"><summary>Ek kaynaklar (bilgi amaçlı, onay yerine geçmez)</summary><div class="fbody">' +
       '<p><a href="https://www.dogaevinizde.com/gluten-analiz-raporlari" target="_blank" rel="noopener"><b>Gluten analiz raporları</b></a> · Doğa Evinizde. 18 markanın laboratuvar raporları (PDF). Listelerde de geçen markaların kartında “Analiz raporu var” bağlantısı görünür. Raporların çoğu parti bazlı değil; elinizdeki paketin raporu olmayabilir.</p>' +
       '<p><a href="https://guvenilirgida.tarimorman.gov.tr/gkd" target="_blank" rel="noopener"><b>Taklit veya tağşiş yapılan gıdalar</b></a> · Tarım ve Orman Bakanlığı. Site otomatik taramaya kapalı olduğu için burada izlenmiyor; marka adıyla elle aranabilir ya da Bakanlığın Güvenilir Gıda uygulamasından bakılabilir.</p>' +
       '</div></details>' +
-    '<details class="fold" id="ext"><summary>Ankara listesi: glutensiz mekânlar, oteller, üniversiteler</summary><div class="fbody">' +
-      '<p class="small">Bu bölümler yalnızca Ankara listesinde var; karşılaştırma yapılmadı.</p>' +
-      '<p><b>Mekânlar (' + (ex.mekan || []).length + ')</b></p>' + (ex.mekan || []).map(v => '<div class="venue"><b>' + esc(v.name) + '</b><span>' + esc(v.details.join(' · ')) + '</span></div>').join('') +
-      '<p style="margin-top:14px"><b>Oteller (' + (ex.otel || []).length + ')</b></p>' + (ex.otel_note ? '<p class="small">' + esc(ex.otel_note) + '</p>' : '') + (ex.otel || []).map(v => '<div class="venue"><b>' + esc(v.name) + '</b><span>' + esc(v.details.join(' · ')) + '</span></div>').join('') +
-      '<p style="margin-top:14px"><b>Glutensiz menüsü olan üniversiteler</b></p><p>' + esc((ex.universite || []).join(', ')) + '</p></div></details>' +
+    '<details class="fold" id="ext"><summary>Glutensiz mekânlar, belediye kafeleri ve oteller</summary><div class="fbody">' +
+      '<p class="small">Derneklerin notu: gitmeden arayın, çölyak olduğunuzu söyleyin ve ürünleri her seferinde sorun. Mekân listeleri karşılaştırılmadı; arama kutusuna ilçe ya da mekân adı yazarak da bulabilirsiniz.</p>' +
+      venueFold('İstanbul · Çölyak Hastaları Derneği', ex.chd_mekan, true) +
+      venueFold('Belediyelerin glutensiz kafeleri · Türkiye', ex.chd_kafe) +
+      venueFold('Ankara · Çölyak Derneği', (ex.mekan || []).map(ankVenue)) +
+      venueFold('Oteller · Ankara listesi', (ex.otel || []).map(ankVenue), false, ex.otel_note) +
+      '<p style="margin-top:14px"><b>Glutensiz menüsü olan üniversiteler</b> <span class="small">(Ankara listesi)</span></p><p>' + esc((ex.universite || []).join(', ')) + '</p></div></details>' +
     '<details class="fold"><summary>Nasıl çalışır?</summary><div class="fbody">' +
       '<p>Sayfa iki derneğin listesini satır satır okur, her satırın markasını ve kategorisini bulur, sonra diğer listede aynı markanın aynı ürününü arar.</p>' +
+      '<p><span class="kbd">ÇHD</span>: üçüncü liste, Çölyak Hastaları Derneği (İstanbul). Bilgi içindir: satırları kartlarda gri “bilgi” işaretiyle, iki derneğin satırlarının altında görünür ve yeşil/sarı kararı değiştirmez; yalnızca bu listede olan ürün gri “bilgi” kartıyla gösterilir. Tek istisna: bu dernek bir ürün için açıkça “gluten içerir” diyorsa, iki listedeki aynı ürünün yanında kırmızı üçgen çıkar ve kart “Dernekler çelişiyor” der.</p>' +
       '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı.</p>' +
       '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her pazartesi kontrol edilir; son kontrol 2 haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
       (KIS() ? '<p><span class="kbd">Mavi yer imi</span>: “Bizim listemiz”, yani sizin eklediğiniz ürünler. Dernek onayı değildir ve yeşil/sarı/kırmızı kararı değiştirmez. Kimin eklediğini telefondaki ekleme şifresi, tarihi sunucunun saati belirler; kayıt sonradan değiştirilemez. Listeden çıkarılan ürünler “Geçmiş” bölümünde kimin, ne zaman çıkardığıyla birlikte kalır. Elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar; paketi okuyup “Kontrol ettim”e dokunduğunuzda kimin, ne zaman kontrol ettiği yazılır.</p>' : '') +
@@ -127,13 +176,18 @@ function results(q){
   const us = searchUs(q);
   const usBlock = us.length ? '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + us.length + '</span></div>' + usCard(us.slice(0, 30)) : '';
   const addLine = KIS() ? '<p class="addline"><button class="lnk us" data-ekle="' + esc(q.trim()) + '">＋ Aradığınız ürün yoksa listemize ekleyin</button></p>' : '';
+  // mekânlar: ilçe, mekân adı ya da açıklama ("maltepe", "kirpi", "döner")
+  const vh = r.qn.replace(/ /g, '').length >= 3 ? venueHits(r.qt) : [];
+  const vBlock = vh.length ? '<div class="sec" role="heading" aria-level="2"><span>Mekânlar</span><span>' + vh.length + '</span></div><div class="card vn-list">' +
+    vh.slice(0, 8).map(v => venueCard(v, true)).join('') + (vh.length > 8 ? '<p class="small">İlk 8 mekân gösteriliyor; aramayı daraltın ya da ana sayfadaki “Glutensiz mekânlar” bölümüne bakın.</p>' : '') + '</div>' : '';
+  const yerAra = vh.some(v => r.qt.every(t => norm([v.ad, v.yer, v.sube].join(' ')).split(' ').some(x => x.startsWith(t))));
   // kategori adıyla eşleşme
   const catOnly = r.cats.length && !r.brands.some(b => r.score(b) <= 1);
   if (catOnly){
     const best = r.cats.slice().sort((a, b) => (a.nn.split(' ')[0] === r.qt[0] ? 0 : 1) - (b.nn.split(' ')[0] === r.qt[0] ? 0 : 1) || a.nn.length - b.nn.length)[0];
     const others = r.cats.filter(c => c !== best);
     st.cat = best.id;
-    out.innerHTML = h + usBlock + catView(best.id, true) + (others.length ? '<div class="sec" role="heading" aria-level="2"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + addLine;
+    out.innerHTML = h + usBlock + catView(best.id, true) + (others.length ? '<div class="sec" role="heading" aria-level="2"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + vBlock + addLine;
     return;
   }
   const exact = r.brands.filter(b => r.score(b) === 0);
@@ -151,7 +205,7 @@ function results(q){
       h += '<div class="sec" role="heading" aria-level="2"><span>Ürün adında geçenler</span><span>' + rest.length + '</span></div><div class="card">' +
         rest.slice(0, 40).map(b => {
           const ls = r.res.get(b), cs = [...new Set(ls.map(l => l.c))];
-          const so = {both:0, mixed:1, part:2, ist:3, ank:3, read:4, warn:5};
+          const so = {cf:-1, both:0, mixed:1, part:2, ist:3, ank:3, read:4, chd:5, warn:6};
           const s0 = cs.map(c => groupStatus(b, c)).sort((x, y) => so[x] - so[y])[0];
           return '<button class="brow" data-q="' + esc(BN[b] || b) + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(ls.map(l => l.t).join(' · ')) + '</span></span>' + chip(s0) + '</button>';
         }).join('') + '</div>';
@@ -168,10 +222,13 @@ function results(q){
   let other = [];
   if (none){
     const sg = suggestions(r.qn);
-    other = DOMAINS.filter(d => d[0] !== st.dom).map(d => [d, LN.filter(l => l.d === d[0] && r.qt.every(t => l.nn.split(' ').some(w => w.startsWith(t)))).length]).filter(x => x[1]);
-    if (!other.length && !us.length) st.sonucsuz = norm(q);  // başka sekmede de, bizim listede de yok
+    other = DOMAINS.filter(d => d[0] !== st.dom).map(d => [d, LN.filter(l => l.d === d[0] && r.qt.every(t => tokMatch(t, wordsOf(l)))).length]).filter(x => x[1]);
+    if (!other.length && !us.length && !vh.length) st.sonucsuz = norm(q);  // başka sekmede de, bizim listede de, mekânlarda da yok
     h += usBlock;
-    if (other.length){
+    if (yerAra && !other.length && !us.length){
+      // ilçe ya da mekân adı arandı: ürün kararı vermeden mekânları göster
+      h += '<p class="small moved">“' + esc(q.trim()) + '” ürün listelerinde geçmiyor; aşağıda mekânlar var.</p>';
+    } else if (other.length){
       // sekme elle seçildi; burada yok ama başka listelerde var: kırmızı karar verme
       h += '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === st.dom)[1] + ' listesinde yok</p><p class="vs">Başka listelerde sonuç var:</p></div></div>' +
         '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div></article>';
@@ -189,7 +246,8 @@ function results(q){
     }
     }
   }
-  if (!(none && !us.length && !other.length)) h += addLine;  // boş sonuçta ekleme düğmesi zaten kırmızı kartın içinde
+  h += vBlock;
+  if (!(none && !us.length && !other.length)) h += addLine;  // boş sonuçta ekleme düğmesi zaten kırmızı kartın içinde (mekân aramasında hiç gerekmez)
   out.innerHTML = h;
 }
 function catView(id, fromSearch){
@@ -197,14 +255,14 @@ function catView(id, fromSearch){
   const ls = CATL[id] || [];
   const bs = new Map();
   ls.forEach(l => { if (l.b && l.k !== 'note') { if (!bs.has(l.b)) bs.set(l.b, []); bs.get(l.b).push(l); } });
-  const sec = {both:[], part:[], ist:[], ank:[], read:[], warn:[]};
+  const sec = {cf:[], both:[], part:[], ist:[], ank:[], read:[], chd:[], warn:[]};
   bs.forEach((lst, b) => { const s = groupStatus(b, id); (sec[s === 'mixed' ? 'both' : s] || sec.ist).push(b); });
   for (const k in sec) sec[k].sort((a, b) => (BN[a] || a).localeCompare(BN[b] || b, 'tr'));
   const notes = ls.filter(l => l.k === 'note');
   const n = catCounts(id);
   let h = (fromSearch ? '' : '<button class="back" data-back="1">' + ICON.back + (history.state && history.state.gk === 'kat' && history.state.q ? 'Aramaya dön' : 'Tüm kategoriler') + '</button>') +
-    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.both, 'marka iki listede'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
-  if (notes.length) h += notes.map(nn => '<div class="note' + (nn.af ? ' af' : '') + '"><span class="src">' + SRC[nn.s] + '</span>' + esc(nn.t) + '</div>').join('');
+    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.cf, 'marka çelişkili'], [n.both, 'marka iki listede'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara'], [n.chd, 'yalnız Çölyak Hastaları (bilgi)']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
+  if (notes.length) h += notes.filter(nn => KAYNAK(nn.s)).concat(notes.filter(nn => !KAYNAK(nn.s))).map(nn => '<div class="note' + (nn.af && KAYNAK(nn.s) ? ' af' : '') + (KAYNAK(nn.s) ? '' : ' bilgi') + '"><span class="src">' + SRC[nn.s] + '</span>' + esc(nn.t) + '</div>').join('');
   if (!fromSearch) h += usCatBlock(c);  // aramadan gelindiyse eşleşmeler zaten yukarıda
   const block = (key, title) => {
     if (!sec[key].length) return '';
@@ -216,6 +274,6 @@ function catView(id, fromSearch){
           (open ? '<div class="bdet"><ul class="ls">' + lst.map(l => lineRow(l, [])).join('') + '</ul></div>' : '');
       }).join('') + '</div>';
   };
-  h += block('both', 'İki listede de') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('warn', 'Uyarılar');
+  h += block('cf', 'Dernekler çelişiyor') + block('both', 'İki listede de') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('chd', 'Yalnız Çölyak Hastaları listesinde (bilgi)') + block('warn', 'Uyarılar');
   return h;
 }

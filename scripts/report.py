@@ -14,8 +14,11 @@ import sys
 
 AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 ADLAR = {'ist_gida': 'İstanbul gıda', 'ist_ilac': 'İstanbul ilaç', 'ist_kozmetik': 'İstanbul bakım-kozmetik',
-         'ist_takviye': 'İstanbul takviye', 'ank': 'Ankara'}
-SRC = {'ist': 'İST', 'ank': 'ANK'}
+         'ist_takviye': 'İstanbul takviye', 'ank': 'Ankara',
+         'chd_gida': 'Çölyak Hastaları yiyecek', 'chd_icecek': 'Çölyak Hastaları içecek',
+         'chd_ilac': 'Çölyak Hastaları ilaç', 'chd_kafe': 'Çölyak Hastaları belediye kafeleri',
+         'chd_mekan': 'Çölyak Hastaları mekânlar'}
+SRC = {'ist': 'İST', 'ank': 'ANK', 'chd': 'ÇHD'}
 
 
 def tarih(iso):
@@ -68,6 +71,11 @@ def main():
         body.append('Alınamayan: ' + ', '.join(missing) + '.')
         body.append('Sayfadaki liste olduğu gibi kaldı; “Son kontrol” tarihi ilerletilmedi. Sonraki hafta yeniden denenecek.')
 
+    bilgi = [ADLAR.get(k, k) for k in s.get('missing_bilgi', [])]
+    if bilgi and kind in ('degisiklik', 'sessiz'):
+        body.append('\nBilgi amaçlı listeden alınamayan: ' + ', '.join(bilgi) + ' (önceki sürüm kullanıldı).')
+    if s.get('chd_note'):
+        body.append('\n' + s['chd_note'])
     if missing and kind == 'degisiklik':
         body.append('\nNot: ' + ', '.join(missing) + ' bu hafta alınamadı; o kaynaklar için önceki sürüm kullanıldı '
                     've “Son kontrol” tarihi ilerletilmedi.')

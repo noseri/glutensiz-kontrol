@@ -63,6 +63,7 @@ calistir() {   # calistir <dosya> [sunucu] [tohum]
   if python3 "$KOK/tests/$1"; then ozet+=("✓ $ad"); else sonuc=1; ozet+=("✗ $ad"); fi
 }
 calistir test_kimlik.py
+calistir test_chd_derle.py
 calistir test_api.py sunucu
 calistir test_yedek.py sunucu
 calistir test_giris.py sunucu tohum
@@ -73,6 +74,7 @@ calistir test_tepki.py sunucu tohum
 calistir test_kontrol.py sunucu tohum
 calistir test_gezinti.py sunucu tohum
 calistir test_gorunum.py
+calistir test_chd.py
 calistir test_sw.py
 # denetim: kapsamlı arayüz denetimi; karar vermez, rapor üretir. Yalnızca adıyla çağrılınca: bash tests/calistir.sh denetim
 [[ "$secilen" == *" denetim "* ]] && calistir denetim.py sunucu tohum

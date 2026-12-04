@@ -7,11 +7,11 @@ function useData(d){
   BN = D.brands;
   for (const k in BN) BNORM[k] = norm(BN[k]);
   LN = D.lines;
+  const HN = D.heads.map(h => norm(h || ''));   // başlıklar çok kez tekrarlanır: bir kez sadeleştir
   LN.forEach(l => { if (l.st === 'both') (l.p || []).forEach(pid => PB.add(pid)); });
   LN.forEach(l => {
     l.d = (CAT[l.c] || {}).d || 'gida';
-    l.nn = norm(l.t);
-    l.hn = norm(D.heads[l.h] || '');
+    l.hn = HN[l.h] || '';   // satır metninin sadeleştirilmiş hâli aramada, ilk gerektiğinde hesaplanır (wordsOf)
     if (l.b) (LBY[l.b] = LBY[l.b] || []).push(l);
     (CATL[l.c] = CATL[l.c] || []).push(l);
   });

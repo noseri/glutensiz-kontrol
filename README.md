@@ -1,6 +1,6 @@
 # Glutensiz Kontrol
 
-İstanbul ve Ankara çölyak derneklerinin glutensiz onay listelerini tek aramada birleştiren, telefonda internetsiz de çalışan sayfa.
+İstanbul ve Ankara çölyak derneklerinin glutensiz onay listelerini tek aramada birleştiren, telefonda internetsiz de çalışan sayfa. Üçüncü bir dernek listesi (Çölyak Hastaları Derneği) bilgi olarak, glutensiz mekânlar ve belediye kafeleri de aranabilir olarak eklidir.
 
 **Sayfa:** https://noseri.github.io/glutensiz-kontrol/
 
@@ -12,6 +12,19 @@ Her ürün satırı için iki listeye bakar:
 - **Mavi (Bizim listemiz):** sizin eklediğiniz ürün. Dernek onayı değildir; kimin, ne zaman eklediği yazılıdır. Yalnızca giriş yapılmış telefonda görünür.
 
 İki listede olup “hariç, sadece, etiketi okunmalı” gibi bir şart taşıyan markalar **Şartlı** olarak işaretlenir.
+
+## Üçüncü liste: Çölyak Hastaları Derneği (bilgi)
+
+Çölyak Hastaları Yardımlaşma ve Dayanışma Derneği’nin (İstanbul) yiyecek, içecek ve ilaç listeleri **bilgi amaçlıdır**: yeşil/sarı/kırmızı kararı yalnızca İstanbul (Çölyakla Yaşam) ve Ankara listelerinden çıkar.
+
+- **Kartta:** bu derneğin satırları gri “ÇHD” etiketiyle, iki derneğin satırlarının altında görünür; çok satır varsa ilk ikisi görünür, kalanı “… satır daha” ile açılır. Kararın yanında “Çölyak Hastaları listesinde de var” yazar.
+- **Yalnızca bu listede olan ürün:** gri **Bilgi** kartıyla gösterilir (“İstanbul ve Ankara listelerinde yok, paketi inceleyerek alın”); yeşil ya da sarı sayılmaz.
+- **Güvenlik istisnası:** bu dernek bir ürün için açıkça “gluten içerir” diyorsa (uyarı satırı), iki listedeki aynı ürünün satırına kırmızı üçgen ve derneğin sözü eklenir, kart **Dernekler çelişiyor** der; o ürün yeşil görünmez. Temkin: iki listedeki satır ürünü zaten hariç tutuyorsa (“… hariç”) ya da aynı liste o marka için kendi uyarısını yazıyorsa çelişki sayılmaz. Aranan ürün yalnızca bu derneğin uyarı satırıyla eşleşiyorsa kart “Gluten uyarısı var” der.
+- **İlaçlar:** 7.500’ü aşkın ilaç, barkoduyla birlikte; barkod numarası yazarak da aranabilir. Barkodla bulunan ilaç iki listede adıyla geçiyorsa karar onlardan gelir, satırları da gösterilir.
+
+## Mekânlar
+
+Ana sayfadaki **Glutensiz mekânlar, belediye kafeleri ve oteller** bölümü: Çölyak Hastaları Derneği’nin İstanbul mekânları (ilçeye göre), belediyelerin glutensiz kafeleri (ile göre), Ankara listesinin mekânları ve otelleri. Adrese dokununca harita, telefona dokununca arama açılır; “Bütün ürünleri glutensiz” yazan işletmeler etiketlidir. Arama kutusuna ilçe, mekân adı ya da yemek (“maltepe”, “mantı”, “döner”) yazınca ürün sonuçlarının altında mekânlar da çıkar. Derneklerin notu: gitmeden arayın, çölyak olduğunuzu söyleyin, ürünleri her seferinde sorun.
 
 ## Kişisel kısım: giriş
 
@@ -68,11 +81,13 @@ Bir kez açıldıktan sonra liste telefona kaydedilir ve sonraki açılışlarda
 
 Her pazartesi 10:33’te (Türkiye saati) GitHub Actions şunları yapar:
 
-1. `scripts/fetch.py`: dernek sayfalarını WordPress veri arayüzünden çeker.
+1. `scripts/fetch.py`: İstanbul ve Ankara sayfalarını WordPress veri arayüzünden, Çölyak Hastaları Derneği’nin Google Sites sayfalarını sayfanın kendisinden çeker. Google Sites içeriği sade HTML’e çevrilir (kalın, kırmızı ve altı çizili satırlar işaretli; her istekte değişen sınıf adları atılır), böylece içerik değişmedikçe kayıt da değişmez. Bu sitenin `robots.txt` dosyası yok (kısıt tanımlanmamış); sayfalar haftada bir, sıralı ve aralıklı istenir.
 2. `scripts/update.py` + `scripts/pipeline.py`: satırları ayrıştırır, ürün düzeyinde eşleştirir, önceki listeyle karşılaştırır.
 3. `scripts/apply.sh`: değişiklik varsa `site/data.json` dosyasını günceller, sayfayı yeniden yayınlar ve **degisiklik** etiketli bir issue açar. GitHub bunu e-postayla bildirir.
 
-Bir kaynak alınamazsa ya da veri şüpheli görünürse sayfa olduğu gibi kalır ve issue açılır. “Son kontrol” tarihi yalnızca bütün kaynaklar alındığında ilerler. Telefondaki liste 2 haftadan eskiyse (uzun süre internetsiz kalındıysa ya da kontrol yapılamadıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.
+Bir kaynak alınamazsa ya da veri şüpheli görünürse sayfa olduğu gibi kalır ve issue açılır. “Son kontrol” tarihi yalnızca İstanbul ve Ankara sayfalarının hepsi alındığında ilerler. Bilgi amaçlı Çölyak Hastaları listesi bunu durdurmaz: alınamazsa ya da onaylı satırları %40’tan fazla azalırsa önceki sürümü kullanılır ve durum bildirime yazılır. Google Sites düzenleme tarihi vermediği için bu listenin tarihi içeriğinin son değiştiği haftadır.
+
+Hata ayıklama: **Actions → Haftalık liste kontrolü → Run workflow → “Yalnızca kaynakları çek”** kaynakları çekip `ham-cekim` dalına yazar (derleme ve yayın yapmaz). Telefondaki liste 2 haftadan eskiyse (uzun süre internetsiz kalındıysa ya da kontrol yapılamadıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.
 
 Elle çalıştırmak için: **Actions → Haftalık liste kontrolü → Run workflow**.
 
@@ -81,7 +96,7 @@ Elle çalıştırmak için: **Actions → Haftalık liste kontrolü → Run work
 - **Görünüm:** yüzen kontroller (arama, sekmeler, “Yeni arama”, bildirim, pencere çerçevesi) Liquid Glass gibi buzlu cam; ürün kartları ve kararlar her zaman düz ve opak (markette okunurluk). Karar büyük ve kalın: kartın solunda kararın renginde şerit, büyük etiket ve işaret. iPhone’da “Kontrastı Artır” açıksa cam yerine opak zemin.
 - **Sayfa (`site/`):** `index.html` iskelet ve ilk açılışta görünen bölümler, `app.css` görünüm, `js/` altında konularına göre betikler. Betikler ortak bir kapsamda şu sırayla çalışır: `temel` (yardımcılar, durum) → `cevrimdisi` → `kisisel` (giriş, Bizim listemiz) → `ekle` (ekleme/düzeltme formu) → `veri` → `liste` (arama, marka kartları) → `tepki` → `gorunum` → `baslat`. Derleme adımı yoktur.
 - **Sürüm damgası:** yayında `scripts/surum.sh` stil ve betik adreslerine sürüm ekler (`app.css?v=…`); `sw.js` her sürümün dosyalarını kendi önbelleğinde birlikte tutar, böylece telefonda eski ve yeni sürüm karışmaz.
-- **Liste derleyici:** `scripts/pipeline.py` giriş noktasıdır; kod `scripts/derle/` paketindedir ve her katman yalnızca kendinden öncekileri kullanır: `metin` → `kategoriler` → `markalar` → `ortak` → `ayristir` (dernek sayfaları) → `zenginlestir` → `esles` (iki listeyi eşleştirme) → `cikti` (data.json, kalıcı numaralar).
+- **Liste derleyici:** `scripts/pipeline.py` giriş noktasıdır; kod `scripts/derle/` paketindedir ve her katman yalnızca kendinden öncekileri kullanır: `metin` → `kategoriler` → `markalar` → `ortak` → `ayristir` (İstanbul ve Ankara sayfaları) → `chd` (Çölyak Hastaları Derneği sayfaları ve mekânlar) → `zenginlestir` → `esles` (iki listeyi eşleştirme) → `cikti` (data.json, kalıcı numaralar, çelişkiler). Üçüncü liste iki listenin eşleştirmesi bittikten sonra ayrıca işlenir (`cikti.add_chd`); onu eklemek iki listenin satırlarını ve kararlarını değiştirmez (testle denetlenir).
 - **Sunucu (`worker/`):** `src/index.js`, veritabanı şeması `schema.sql`, var olan veritabanı için sırayla uygulanan `migrations/`.
 
 ## Testler
@@ -91,6 +106,7 @@ Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler
 - **Sunucu:** şifre ve gizlilik, ekleme/düzeltme/çıkarma, tepkiler, dokunma kayıtları, hatalı istekler.
 - **İki telefon:** mayildiz ve heyybenbus aynı anda; giriş/çıkış, Bizim listemiz, tepkiler, dokunma günlüğü, çevrimdışı açılış, gezinti (geri hareketi, uzun aradan sonra ana sayfa), görünüm (cam kontroller, opak içerik, yüksek kontrast, açık ve koyu tema), erişilebilirlik.
 - **Kalıcı numara ve yedek:** yazımı değişen satırın numarasını koruması; şifreli yedeğin doğru açılması.
+- **Üçüncü liste ve mekânlar:** Google Sites sayfasının sade HTML’e çevrilmesi, satır türleri (uyarı, koşullu, not), mekân alanları, iki listenin sonucunun değişmemesi, çelişki kuralı, haftalık güncellemenin bu listeyle davranışı (`test_chd_derle`); arayüzde bilgi satırları, gri bilgi kartı, çelişki kartı, ilaç barkodu, mekân araması ve erişilebilirlik (`test_chd`). Test verisindeki örnek ÇHD satırları `tests/veri/chd_ekle.py` ile eklenir.
 - Arayüz testleri sabit bir test verisiyle (`tests/veri/data.json`) çalışır, haftalık liste değişse de bozulmaz; gerçek liste ayrıca kısa bir duman testinden geçer.
 
 Yerelde: `npm ci --prefix tests` ve `pip install playwright`, sonra `bash tests/calistir.sh` (tek bir test için adını ekleyin: `bash tests/calistir.sh test_tepki`).
@@ -112,6 +128,7 @@ Telegram yerine ya da yanında `NOTIFY_WEBHOOK_URL` tanımlanabilir: mesaj bu ad
 
 - Çölyakla Yaşam Derneği (İstanbul): [Glutensiz Gıdalar](https://colyak.org.tr/glutensiz-urunler/), [Glutensiz İlaçlar](https://colyak.org.tr/glutensiz-ilaclar/), [Makyaj ve Bakım](https://colyak.org.tr/glutensiz-sabun-sampuan-cilt-agiz-bakim-dis-macunlari-makyaj-urunleri-vb/), [Tıbbi Gıda Destekleri](https://colyak.org.tr/tibbi-gida-destekleri/)
 - Çölyak Derneği (Ankara): [Glutensiz Yiyecek, İçecek ve İlaç Listesi](https://www.colyakankara.org.tr/glutensiz-ilac-ve-yiyecek-listesi)
+- Çölyak Hastaları Yardımlaşma ve Dayanışma Derneği (İstanbul, bilgi amaçlı): [Glutensiz Yiyecekler](https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-yiyecekler), [Glutensiz İçecekler](https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-i%C3%A7ecekler), [Glutensiz İlaçlar](https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-ila%C3%A7lar), [Belediyelerce Faaliyete Geçen Glutensiz Kafeler](https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/belediyelerce-faaliyete-ge%C3%A7en-glutensiz-kafeler), [Glutensiz Mekanlar](https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-mekanlar)
 
 Liste metinleri derneklere aittir ve sayfada olduğu gibi gösterilir. Bu sayfa onay vermez, yalnızca listeleri birleştirir. Dernekler, listede olsa bile ambalajdaki alerjen bilgisinin okunmasını önerir.
 

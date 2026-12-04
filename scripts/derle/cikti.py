@@ -1,19 +1,38 @@
 # -*- coding: utf-8 -*-
-"""Derleme: sayfalardan data.json'a; kalıcı ürün numaraları (u) ve haftalık değişiklik kaydı."""
+"""Derleme: sayfalardan data.json'a; kalıcı ürün numaraları (u) ve haftalık değişiklik kaydı.
+
+İki dernek listesi (İstanbul: Çölyakla Yaşam, Ankara: Çölyak Derneği) birbiriyle eşleştirilir ve yeşil/sarı kararı
+onlardan çıkar. Üçüncü liste (Çölyak Hastaları Derneği, İstanbul) BİLGİ amaçlıdır: satırları ayrıca işlenir, iki
+listenin sonuçlarına dokunmaz (add_chd). Tek istisna: bu liste bir ürün için açıkça "gluten içerir" diyorsa,
+iki listedeki aynı ürünün satırı çelişkili olarak işaretlenir ('x'), ön yüz onu yeşil göstermez.
+"""
 import datetime
 import re
 
-from .metin import norm
-from .kategoriler import CAT
-from .markalar import detect_brand
-from .ortak import ALL_FREE_RX, BY_ID, INVENTORY
+from .metin import fuzzkey, norm, stem, tr_title
+from .kategoriler import CAT, GENERIC_WORDS
+from .markalar import BRAND_NAME, detect_brand
+from .ortak import ALL_FREE_RX, BY_ID, DESC_NOISE, INVENTORY
 from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
-from .zenginlestir import assign_brand, classify, descriptor, elements, is_generic
+from .chd import NAMES as CHD_NAMES, name_form, parse_chd_ilac, parse_chd_list, parse_chd_venues
+from .zenginlestir import assign_brand, classify, descriptor, elements, is_generic, strip_urls
 from .esles import brand_display, match_ilac, match_lines, unify_brands
 
 
 # --------------------------------------------------------------- çıktı ----
-PIPELINE_VERSION = 4   # 4: her satırda kalıcı ürün numarası (u)
+PIPELINE_VERSION = 5   # 4: her satırda kalıcı ürün numarası (u); 5: Çölyak Hastaları Derneği (bilgi) ve çelişki (x)
+SOURCES = {
+    'ist': {'name': 'Çölyakla Yaşam Derneği', 'city': 'İstanbul'},
+    'ank': {'name': 'Çölyak Derneği', 'city': 'Ankara'},
+    'chd': {'name': 'Çölyak Hastaları Derneği', 'city': 'İstanbul', 'bilgi': 1},
+}
+PAGE_TITLES = (('ist_gida', 'ist', 'Glutensiz Gıdalar'), ('ist_ilac', 'ist', 'Glutensiz İlaçlar'),
+               ('ist_kozmetik', 'ist', 'Makyaj ve Bakım'), ('ist_takviye', 'ist', 'Tıbbi Gıda Destekleri'),
+               ('ank', 'ank', 'Glutensiz Yiyecek, İçecek ve İlaç Listesi'),
+               ('chd_gida', 'chd', 'Glutensiz Yiyecekler'), ('chd_icecek', 'chd', 'Glutensiz İçecekler'),
+               ('chd_ilac', 'chd', 'Glutensiz İlaçlar'), ('chd_kafe', 'chd', 'Belediyelerin Glutensiz Kafeleri'),
+               ('chd_mekan', 'chd', 'Glutensiz Mekânlar'))
+CHD_KEYS = ('chd_gida', 'chd_icecek', 'chd_ilac', 'chd_kafe', 'chd_mekan')
 
 def build(pages, prev=None):
     lines = []
@@ -54,14 +73,15 @@ def build(pages, prev=None):
     match_lines(lines)
     match_ilac(lines)
     disp = brand_display(lines)
+    lines += add_chd(pages, lines, disp, extras)
 
-    # marka × kategori grupları
+    # marka × kategori grupları (karar yalnızca İstanbul ve Ankara satırlarından; ÇHD satırları bilgi)
     groups = {}
     for ln in lines:
         if ln['kind'] not in ('ok', 'read', 'warn') or not ln.get('brand'):
             continue
         g = groups.setdefault((ln['brand'], ln['cat']), {'b': ln['brand'], 'c': ln['cat'], 'ist': [], 'ank': []})
-        g[ln['src']].append(ln['id'])
+        g.setdefault(ln['src'], []).append(ln['id'])
     by_id = {ln['id']: ln for ln in lines}
     for g in groups.values():
         sts = [by_id[i]['st'] for i in g['ist'] + g['ank'] if by_id[i]['kind'] == 'ok']
@@ -73,18 +93,17 @@ def build(pages, prev=None):
             g['st'] = 'both' if CAT[g['c']]['domain'] == 'ilac' else 'part'
         elif g['ist']:
             g['st'] = 'ist'
-        else:
+        elif g['ank']:
             g['st'] = 'ank'
+        else:
+            g['st'] = 'chd'
 
-    srcs = {
-        'ist': {'name': 'Çölyakla Yaşam Derneği', 'city': 'İstanbul', 'pages': []},
-        'ank': {'name': 'Çölyak Derneği', 'city': 'Ankara', 'pages': []},
-    }
-    for key, title in (('ist_gida', 'Glutensiz Gıdalar'), ('ist_ilac', 'Glutensiz İlaçlar'),
-                       ('ist_kozmetik', 'Makyaj ve Bakım'), ('ist_takviye', 'Tıbbi Gıda Destekleri'),
-                       ('ank', 'Glutensiz Yiyecek, İçecek ve İlaç Listesi')):
+    srcs = {}
+    for key, src, title in PAGE_TITLES:
+        if key not in pages:
+            continue
         p = pages[key][0]
-        srcs['ank' if key == 'ank' else 'ist']['pages'].append(
+        srcs.setdefault(src, dict(SOURCES[src], pages=[]))['pages'].append(
             {'title': title, 'url': p['link'], 'modified': p['modified'][:10]})
 
     out_lines = []
@@ -108,8 +127,13 @@ def build(pages, prev=None):
             rec['w'] = 1
         if ln.get('af'):
             rec['af'] = 1
+        if ln.get('cx'):
+            rec['x'] = sorted(set(ln['cx']))[:12]
         out_lines.append(rec)
 
+    for key, kind in (('chd_kafe', 'kafe'), ('chd_mekan', 'mekan')):
+        if key in pages:
+            extras[key] = parse_chd_venues(pages[key][0], kind)
     used_brands = {ln['brand'] for ln in lines if ln.get('brand')}
     data = {
         'v': PIPELINE_VERSION,
@@ -128,6 +152,117 @@ def build(pages, prev=None):
     data['changes'] = diff_changes(data, prev)
     data['checked'] = data['generated']
     return data, lines
+
+
+# ------------------------------------------------- Çölyak Hastaları Derneği ----
+def add_chd(pages, lines, disp, extras):
+    """Çölyak Hastaları Derneği satırlarını İstanbul/Ankara sonuçlarına dokunmadan hazırlar (bilgi amaçlı).
+
+    Sayfalar yoksa (eski kayıt) boş liste döner. Satır kimlikleri İstanbul/Ankara satırlarının ardından gelir.
+    Markalar İstanbul/Ankara'daki yazımla birleştirilir (aynı kartta görünsün diye); çelişkiler find_conflicts'te.
+    """
+    if not all(k in pages for k in ('chd_gida', 'chd_icecek', 'chd_ilac')):
+        return []
+    chd = parse_chd_list(pages['chd_gida'][0], True) + parse_chd_list(pages['chd_icecek'][0], False) + \
+        parse_chd_ilac(pages['chd_ilac'][0])
+    base = len(lines)
+    for k, ln in enumerate(chd):
+        ln['id'] = base + k
+        classify(ln)
+    for ln in chd:   # İstanbul/Ankara'nın marka ataması bitti: envantere eklemek onları değiştirmez
+        if ln['kind'] in ('ok', 'read') and ln['domain'] != 'ilac':
+            k, _ = detect_brand(ln['n'])
+            if k:
+                INVENTORY[k] = INVENTORY.get(k, 0) + 1
+    for ln in chd:
+        assign_brand(ln)
+        b = ln.get('brand')
+        if b and (len(b) < 3 or not re.search(r'[a-z]{2}', b) or b in CHD_NOT_BRAND):
+            ln['brand'] = None   # "%50 kakaolu …", "si", "yazıyorsa": marka değil
+        if ln['kind'] == 'note' and ALL_FREE_RX.search(ln['n']):
+            ln['af'] = True
+    known = {}
+    for ln in lines:
+        if ln.get('brand'):
+            known.setdefault(fuzzkey(ln['brand']), ln['brand'])
+    for ln in chd:
+        b = ln.get('brand')
+        if b and b not in BRAND_NAME and b not in known.values() and fuzzkey(b) in known:
+            ln['brand'] = known[fuzzkey(b)]
+    for ln in chd:
+        BY_ID[ln['id']] = ln
+        ln['st'], ln['pair'] = None, []
+        if ln['kind'] in ('ok', 'warn') and ln.get('brand') and ln['domain'] != 'ilac':
+            ln['desc'] = descriptor(ln)
+            ln['generic'] = ln['kind'] == 'ok' and is_generic(ln, ln['desc'])
+        else:
+            ln['desc'], ln['generic'] = [], False
+    find_conflicts(lines, chd)
+    first = {}
+    for ln in chd:
+        if ln.get('brand'):
+            first.setdefault(ln['brand'], ln['text'])
+    cd = brand_display(chd)
+    for b in first:
+        if b in disp:
+            continue
+        name = cd.get(b, b)
+        if name == b:   # metinden ad bulunamadı: satırın başındaki yazım, bağlam başlığı ya da baş harfi büyük anahtar
+            name = name_form(b, first[b]) or CHD_NAMES.get(b) or tr_title(b)
+        disp[b] = name
+    return chd
+
+
+CHD_NOT_BRAND = set('''islenmemis bircok yaziyorsa uzerinde uzerine icerik urun urunler urunleri marketlerde satilan
+glutensiz bunlarin bunlar her tum butun hepsi bazi diger'''.split())
+CONFLICT_STOP = set('''gluten icerir iceren iceriyor icermektedir icerebilir icerebilmektedir glutenli bugday protein
+proteini kodlu kod urunlerimiz urunleri urunu urunler eser iz miktarda miktar almayiniz almayin yemeyin bunyesinde
+sakin artik dikkat bar'''.split())
+
+
+def _ctoks(ln):
+    """Çelişki karşılaştırması için ürün kelimeleri (marka, genel kelimeler, ölçüler ve uyarı kelimeleri hariç)."""
+    bw = set(norm(BRAND_NAME.get(ln['brand'], '')).split()) | {ln['brand']}
+    out = set()
+    for t in strip_urls(ln['n']).split():
+        if t in bw or t in GENERIC_WORDS or t in DESC_NOISE or t in CONFLICT_STOP or len(t) < 3 or t[0].isdigit():
+            continue
+        out.add(stem(t))
+    return out
+
+
+def find_conflicts(lines, chd):
+    """ÇHD'nin "gluten içerir" satırı ↔ İstanbul/Ankara'nın onay satırı: aynı marka, aynı kategori ailesi ve
+    aynı ürün (ürün kelimeleri örtüşüyor) ya da marka geneli onay. İki tarafa da 'cx' (karşı satır kimlikleri) yazar.
+
+    Temkin: İstanbul/Ankara satırı ürünü zaten bir şarta bağlıyorsa ("barbunya pilaki hariç") ya da aynı liste o
+    marka için kendi uyarısını yazıyorsa (Mabel'in kodlu ürünleri) çelişki sayılmaz.
+    """
+    by_b = {}
+    for ln in lines:
+        if ln['kind'] == 'ok' and ln.get('brand') and ln['domain'] != 'ilac':
+            by_b.setdefault(ln['brand'], []).append(ln)
+    warned = {(ln['src'], ln['brand'], CAT[ln['cat']]['family']) for ln in lines
+              if ln['kind'] == 'warn' and ln.get('brand')}
+    for w in chd:
+        if w['kind'] != 'warn' or not w.get('brand') or w['domain'] == 'ilac':
+            continue
+        wt = _ctoks(w)
+        if not wt:
+            continue   # yalnızca başlık: "KİNDER GLUTEN İÇEREN ÜRÜNLERİMİZ:"
+        fam = CAT[w['cat']]['family']
+        for m in by_b.get(w['brand'], []):
+            if CAT[m['cat']]['family'] != fam or (m['src'], m['brand'], fam) in warned:
+                continue
+            mt = _ctoks(m)
+            if not mt:
+                hit = True   # marka geneli onay ("Dimes") ↔ markanın bir ürünü için uyarı
+            else:
+                common = wt & mt
+                hit = bool(common) and (wt <= mt or len(common) >= 2) and not m.get('caution')
+            if hit:
+                m.setdefault('cx', []).append(w['id'])
+                w.setdefault('cx', []).append(m['id'])
 
 
 UID_STOP = {'ve', 'ile', 'mg', 'ml', 'gr', 'kg', 'lt', 'cl', 'iu'}
@@ -215,8 +350,10 @@ def diff_changes(new, prev):
     history = list(prev.get('changes', [])) if prev else []
     if not prev:
         return history
-    def keyset(d):
-        return {(l['s'], norm(l['t'])): l for l in d['lines'] if l['k'] in ('ok', 'read', 'warn')}
+    known = set((prev.get('sources') or {}).keys()) or {'ist', 'ank'}
+
+    def keyset(d):   # önceki listede hiç olmayan kaynak (yeni eklenen dernek) değişiklik sayılmaz
+        return {(l['s'], norm(l['t'])): l for l in d['lines'] if l['k'] in ('ok', 'read', 'warn') and l['s'] in known}
     a, b = keyset(prev), keyset(new)
     added = [b[k] for k in b.keys() - a.keys()]
     removed = [a[k] for k in a.keys() - b.keys()]

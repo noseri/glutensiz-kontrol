@@ -12,7 +12,11 @@ L = d['lines']
 check('liste biçimi: sürüm ve satırlar', d.get('v', 0) >= 4 and len(L) > 1000, (d.get('v'), len(L)))
 check('her satırda kalıcı numara, hepsi farklı', all(isinstance(l.get('u'), int) for l in L) and len({l['u'] for l in L}) == len(L))
 check('son verilen numara satırlardakinden küçük değil', d.get('son_u', 0) >= max(l['u'] for l in L))
-check('iki listeden de satır var', {l['s'] for l in L} == {'ist', 'ank'})
+check('iki listeden de satır var', {'ist', 'ank'} <= {l['s'] for l in L})
+if 'chd' in d.get('sources', {}):   # üçüncü dernek (bilgi amaçlı) ve mekânlar
+    check('Çölyak Hastaları satırları var, bilgi olarak işaretli', sum(l['s'] == 'chd' for l in L) > 1000 and d['sources']['chd'].get('bilgi') == 1)
+    check('Çölyak Hastaları mekânları ve belediye kafeleri var', len(d['extras'].get('chd_mekan', [])) >= 20 and len(d['extras'].get('chd_kafe', [])) >= 10)
+    check('çelişki işaretleri iki yönlü', all(any(l['i'] in L[x].get('x', []) for x in l['x']) for l in L if l.get('x')))
 async def main():
     async with async_playwright() as p:
         b = await tarayici(p)
@@ -22,7 +26,8 @@ async def main():
         check('ana sayfa açıldı, kategoriler çizildi', await pg.locator('.grid a, .grid button').count() > 10)
         for q in ('ekmek', 'glutensiz', 'cips'):   # kategori adı da olabilir, marka kartı da
             await pg.fill('#q', q); await pg.wait_for_timeout(400)
-            check(f'"{q}" araması sonuç veriyor', await pg.locator('article.card, main h2').count() > 0 and await pg.locator('.v-no').count() == 0)
+            # bilgi amaçlı listenin "gluten içerir" uyarısı kırmızı kart olabilir; ama onaylı sonuç da olmalı
+            check(f'"{q}" araması sonuç veriyor', await pg.locator('article.card, main h2').count() > 0 and await pg.locator('.v-ok, .v-one, .v-part, .cat, .brow').count() > 0)
         await pg.fill('#q', 'qqqxyzbulunmaz'); await pg.wait_for_timeout(400)
         check('bulunmayan aramada kırmızı kart', await pg.locator('.v-no').count() == 1)
         check('sayfa hatası yok', not errs, errs)

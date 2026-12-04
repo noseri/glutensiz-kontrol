@@ -4,12 +4,15 @@
 Glutensiz Kontrol — haftalık güncelleme yardımcısı
 
 Kullanım:
-  python3 -I update.py <yeni_ank.json> <yeni_ist.json> <onceki_pages.json> <onceki_data.json> <pipeline.py> <cikti_klasoru>
+  python3 -I update.py <yeni_ank.json> <yeni_ist.json> <onceki_pages.json> <onceki_data.json> <pipeline.py> <cikti_klasoru> [<yeni_chd.json>]
 
 <yeni_ank.json>  Tarayıcıdan alınan Ankara sayfası: WordPress REST yanıtı ([page] ya da {"body":[page]})
                  veya araç çıktısının kaydedildiği dosya ([{"type":"text","text":"..."}]). Yoksa "-" yazın.
 <yeni_ist.json>  İstanbul sayfaları: {"ist_gida": [page], "ist_ilac": [page], "ist_kozmetik": [page],
                  "ist_takviye": [page]} (eksik anahtar olabilir) ya da araç çıktısı dosyası. Yoksa "-".
+<yeni_chd.json>  Çölyak Hastaları Derneği sayfaları (fetch.py chd.json): {"chd_gida": [page], ...}. İsteğe bağlı.
+                 Bu liste bilgi amaçlıdır: alınamaması "son kontrol" tarihini durdurmaz, önceki sürümü kullanılır;
+                 içeriği değişmediyse önceki kaydı (ve tarihi) korunur, çünkü Google Sites düzenleme tarihi vermez.
 
 Çıkış: <cikti_klasoru>/data.json, pages.json, summary.json
 summary.json["action"]: "publish" (değişiklik var: data.json + pages.json yayınlanır),
@@ -25,8 +28,12 @@ import json
 import os
 import sys
 
-KEYS = ['ist_gida', 'ist_ilac', 'ist_kozmetik', 'ist_takviye', 'ank']
-MIN_LEN = {'ist_gida': 20000, 'ist_ilac': 5000, 'ist_kozmetik': 800, 'ist_takviye': 1500, 'ank': 40000}
+CORE = ['ist_gida', 'ist_ilac', 'ist_kozmetik', 'ist_takviye', 'ank']          # karar veren iki dernek
+CHD = ['chd_gida', 'chd_icecek', 'chd_ilac', 'chd_kafe', 'chd_mekan']          # bilgi amaçlı üçüncü dernek
+KEYS = CORE + CHD
+MIN_LEN = {'ist_gida': 20000, 'ist_ilac': 5000, 'ist_kozmetik': 800, 'ist_takviye': 1500, 'ank': 40000,
+           'chd_gida': 30000, 'chd_icecek': 3000, 'chd_ilac': 100000, 'chd_kafe': 2000, 'chd_mekan': 5000}
+SRC_LABEL = {'ist': 'İST ', 'ank': 'ANK ', 'chd': 'ÇHD '}
 
 
 def unwrap(path):
@@ -77,6 +84,7 @@ def as_page(v):
 
 def main():
     ank_p, ist_p, prev_pages_p, prev_data_p, pipe_p, out_dir = sys.argv[1:7]
+    chd_p = sys.argv[7] if len(sys.argv) > 7 else '-'
     os.makedirs(out_dir, exist_ok=True)
     prev_pages = json.load(open(prev_pages_p, encoding='utf-8'))
     prev_data = json.load(open(prev_data_p, encoding='utf-8'))
@@ -87,27 +95,40 @@ def main():
         fresh['ank'] = a
     ist = unwrap(ist_p)
     if isinstance(ist, dict):
-        for k in KEYS[:4]:
+        for k in CORE[:4]:
             pg = as_page(ist.get(k))
+            if pg:
+                fresh[k] = pg
+    chd = unwrap(chd_p)
+    if isinstance(chd, dict):
+        for k in CHD:
+            pg = as_page(chd.get(k))
             if pg:
                 fresh[k] = pg
 
     pages, report = {}, {}
     for k in KEYS:
-        old = prev_pages[k][0]
+        old = (prev_pages.get(k) or [None])[0]
         new = fresh.get(k)
         if new and len(new['content']['rendered']) >= MIN_LEN[k]:
-            pages[k] = [new]
-            changed = new['modified'] != old['modified'] or new['content']['rendered'] != old['content']['rendered']
-            report[k] = {'fetched': True, 'changed': changed, 'modified': new['modified'][:10],
-                         'previous': old['modified'][:10]}
-        else:
+            if k in CHD:   # Google Sites tarih vermez: içerik aynıysa önceki kayıt ve tarihi kalır
+                changed = old is None or new['content']['rendered'] != old['content']['rendered']
+                pages[k] = [new if changed else old]
+            else:
+                changed = new['modified'] != old['modified'] or new['content']['rendered'] != old['content']['rendered']
+                pages[k] = [new]
+            report[k] = {'fetched': True, 'changed': changed, 'modified': pages[k][0]['modified'][:10],
+                         'previous': old['modified'][:10] if old else None}
+        elif old:
             pages[k] = [old]
             report[k] = {'fetched': False, 'changed': False, 'modified': old['modified'][:10],
                          'note': 'alınamadı ya da çok kısa; önceki sürüm kullanıldı' if new is None else 'çok kısa yanıt; önceki sürüm kullanıldı'}
+        else:
+            report[k] = {'fetched': False, 'changed': False, 'modified': None, 'note': 'alınamadı; önceki sürüm yok'}
 
     summary = {'sources': report}
-    summary['missing'] = [k for k in KEYS if not report[k]['fetched']]
+    summary['missing'] = [k for k in CORE if not report[k]['fetched']]
+    summary['missing_bilgi'] = [k for k in CHD if not report[k]['fetched']]
     all_fetched = not summary['missing']
     any_change = any(r['changed'] for r in report.values())
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).isoformat(timespec='minutes')
@@ -116,7 +137,7 @@ def main():
         if all_fetched:
             summary['action'] = 'checked_only'
         else:
-            summary['action'] = 'partial' if any(r['fetched'] for r in report.values()) else 'no_change'
+            summary['action'] = 'partial' if any(report[k]['fetched'] for k in CORE) else 'no_change'
         if summary['action'] == 'checked_only':
             prev_data['checked'] = now
             with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
@@ -132,9 +153,19 @@ def main():
 
     def ok_count(d, src):
         return sum(1 for l in d['lines'] if l['s'] == src and l['k'] == 'ok')
-    counts = {s: (ok_count(prev_data, s), ok_count(data, s)) for s in ('ist', 'ank')}
+    srcs = ['ist', 'ank'] + (['chd'] if any(l['s'] == 'chd' for l in prev_data['lines']) else [])
+    counts = {s: (ok_count(prev_data, s), ok_count(data, s)) for s in srcs}
+    if 'chd' in counts and counts['chd'][0] and counts['chd'][1] < 0.6 * counts['chd'][0]:
+        # bilgi amaçlı liste bozuk görünüyor: iki derneğin güncellemesini durdurmadan önceki ÇHD sayfalarıyla derle
+        for k in CHD:
+            if prev_pages.get(k):
+                pages[k] = prev_pages[k]
+        data, _ = mod.build(pages, prev_data)
+        summary['chd_note'] = ('Çölyak Hastaları Derneği listesinde onaylı satır sayısı %40\'tan fazla düştü '
+                               f'({counts["chd"][0]} → {counts["chd"][1]}); sayfa yapısı değişmiş olabilir, önceki sürüm kullanıldı.')
+        counts['chd'] = (counts['chd'][0], ok_count(data, 'chd'))
     summary['ok_lines'] = {s: {'onceki': c[0], 'yeni': c[1]} for s, c in counts.items()}
-    suspicious = [s for s, (o, n) in counts.items() if o and n < 0.6 * o]
+    suspicious = [s for s, (o, n) in counts.items() if s != 'chd' and o and n < 0.6 * o]
     if suspicious:
         summary['action'] = 'abort'
         summary['reason'] = 'Onaylı satır sayısı %40\'tan fazla düştü: ' + ', '.join(suspicious) + \
@@ -147,8 +178,8 @@ def main():
         if ch and ch[0].get('date') == data['generated'][:10]:
             summary['added'] = len(ch[0]['added'])
             summary['removed'] = len(ch[0]['removed'])
-            summary['added_sample'] = [('İST ' if x['s'] == 'ist' else 'ANK ') + x['t'][:90] for x in ch[0]['added'][:15]]
-            summary['removed_sample'] = [('İST ' if x['s'] == 'ist' else 'ANK ') + x['t'][:90] for x in ch[0]['removed'][:15]]
+            summary['added_sample'] = [SRC_LABEL.get(x['s'], '') + x['t'][:90] for x in ch[0]['added'][:15]]
+            summary['removed_sample'] = [SRC_LABEL.get(x['s'], '') + x['t'][:90] for x in ch[0]['removed'][:15]]
         else:
             summary['added'] = summary['removed'] = 0
         with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:

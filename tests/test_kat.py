@@ -42,7 +42,7 @@ async def main():
                 check('alan değişince seçili kategori temizlendi', await pg.input_value('#fKat') == '')
                 await pg.tap('#fKat'); await pg.wait_for_timeout(300)
                 n = len(await opts(pg))
-                check('Gıda: 120 kategori', n == 120, n)
+                check('Gıda: 121 kategori (Çölyak Hastaları listesinden "Bebek ve anne ürünleri" dahil)', n == 121, n)
                 await pg.fill('#fKat', 'makar'); await pg.wait_for_timeout(150)
                 o = await opts(pg); check('"makar" → Makarna', any(x.startswith('Makarna') for x in o), o)
                 # elle yazılan kategori alan değişince kalır

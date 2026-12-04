@@ -370,3 +370,44 @@ body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-in
 .tp-ok{margin:0;color:var(--ok);font-size:14px;font-weight:700}.tp-ok:empty{display:none}
 /* tepki penceresi: favorinin beğeniyi de kapsadığını söyleyen kısa not */
 .tp-ip{margin:8px 0 0;font-size:12.5px;color:var(--mut);line-height:1.4}
+
+/* ---- Çölyak Hastaları Derneği (ÇHD): bilgi amaçlı üçüncü liste. Rengi değiştirmez: gri-mor "bilgi" işareti.
+   Bu liste bir ürüne "gluten içerir" diyorsa iki listedeki aynı ürün kırmızı üçgenle işaretlenir (çelişki, v-cf). */
+:root{--chd:light-dark(#555a8f,#b9bcf2);--chdbg:light-dark(#efeff8,#1e1f33)}
+.v-bilgi .dot{background:var(--chdbg);color:var(--chd)}.card.v-bilgi{box-shadow:inset 4px 0 0 var(--chd)}.v-bilgi .vs .k{color:var(--chd)}
+.v-cf .dot{background:var(--nobg);color:var(--no)}.card.v-cf{box-shadow:inset 4px 0 0 var(--no)}.v-cf .vs .k{color:var(--no)}
+.c-chd{background:var(--chdbg);color:var(--chd)}.m-chd{background:var(--chdbg);color:var(--chd)}
+.src.s-chd{color:var(--chd);border-color:color-mix(in srgb,var(--chd) 35%,transparent);background:var(--chdbg)}
+.chd-n{color:var(--chd);font-weight:700}
+.cat .s.chd-s{color:var(--chd);font-weight:600}
+.note.bilgi{background:var(--chdbg)}
+.cx{display:flex;gap:6px;align-items:flex-start;margin-top:4px;padding:6px 8px;border-radius:9px;background:var(--nobg);color:var(--no);font-size:12.5px;line-height:1.35}
+.cx svg{width:15px;height:15px;flex:none;margin-top:1px}
+.cx b{font-weight:800}
+details.chd-more{margin:2px 0 0}
+details.chd-more summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--chd)}
+details.chd-more summary::-webkit-details-marker{display:none}
+details.chd-more summary::before{content:"+";font-weight:800;width:14px;text-align:center}
+details.chd-more[open] summary::before{content:"–"}
+
+/* ---- mekânlar */
+details.fold2{border-top:1px solid var(--line);margin:6px 0 0}
+details.fold2 summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700;padding:6px 0}
+details.fold2 summary::-webkit-details-marker{display:none}
+details.fold2 summary::after{content:"+";margin-left:auto;color:var(--mut);font-weight:800}
+details.fold2[open] summary::after{content:"–"}
+.vn-g{display:flex;justify-content:space-between;margin:14px 0 2px!important;font-size:12.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--mut)}
+.vn-g span{font-weight:700}
+.vn{padding:10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.vn-g + .vn,.vn-list .vn:first-child{border-top:0}
+.vn-list{padding:4px 16px}
+.vn-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.vn-h b{font-size:15px}
+.vn-s{font-size:13px;color:var(--mut);font-weight:600}
+.vn-tam{font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--okbg);color:var(--ok)}
+.vn-k{font-size:12.5px;color:var(--mut)}
+.vn-n{font-size:13.5px}
+.vn-a,.vn-t{display:inline-flex;align-items:flex-start;gap:6px;font-size:13.5px;color:var(--ink);text-decoration:none;min-height:32px;padding:4px 0}
+a.vn-a span,a.vn-t span{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.vn-a svg,.vn-t svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--mut)}
+@media (prefers-contrast:more){.src.s-chd{border-color:var(--chd)}.cx{outline:1px solid var(--no)}}

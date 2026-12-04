@@ -15,7 +15,7 @@ async def main():
         await x.reload(); await x.wait_for_selector('.grid'); await x.wait_for_timeout(800)
         check('şifresiz: sunucuya hiç istek gitmiyor', not istekler, istekler)
         check('şifresiz: Bizim listemiz ve Tepkilerimiz yok', await x.locator('.sec', has_text='Bizim listemiz').count() == 0 and await x.locator('.sec', has_text='Tepkilerimiz').count() == 0)
-        check('şifresiz: renk anahtarında 3 renk', await x.locator('.kc').count() == 3)
+        check('şifresiz: renk anahtarında 4 renk (Bilgi dahil)', await x.locator('.kc').count() == 4)
         check('şifresiz: altta “Bizim listemiz · giriş” bağlantısı', await x.locator('[data-giris]').count() == 1)
         check('şifresiz: Nasıl çalışır?’da kişisel kısım anlatılmıyor', 'Tepkiler' not in await x.locator('details.fold', has_text='Nasıl çalışır?').inner_text())
         await ara(x, 'eti')
@@ -35,7 +35,7 @@ async def main():
         await x.fill('dialog[open] [name=sifre]', H); await x.click('dialog[open] .btn'); await x.wait_for_timeout(1200)
         check('Türkçe harfli şifreyle açıldı: “Açıldı · heyybenbus”', await x.locator('dialog[open]').count() == 0 and (await x.inner_text('#toast')).startswith('Açıldı · heyybenbus'), await x.inner_text('#toast'))
         check('açılınca Bizim listemiz (Eti) ve Tepkilerimiz geldi', 'Kakaolu Kurabiye' in await x.locator('article.v-us').first.inner_text() and await x.locator('.sec', has_text='Tepkilerimiz').count() == 1)
-        check('açılınca 4 renk, giriş bağlantısı kalktı', await x.locator('.kc').count() == 4 and await x.locator('[data-giris]').count() == 0)
+        check('açılınca 5 renk, giriş bağlantısı kalktı', await x.locator('.kc').count() == 5 and await x.locator('[data-giris]').count() == 0)
         check('alt bilgi: heyybenbus olarak açık', 'heyybenbus olarak açık' in await x.locator('.us-f').inner_text())
         check('şifre ve kişisel kopya bu telefonda', await x.evaluate("[localStorage.getItem('gk-sifre'), localStorage.getItem('gk-ad'), !!localStorage.getItem('gk-bizim')]") == [H, 'heyybenbus', True])
         # 3) ekleme (giriş yapılmış): şifre sorulmaz

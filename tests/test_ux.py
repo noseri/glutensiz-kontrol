@@ -18,7 +18,7 @@ async def main():
         await pg.route('**/data.json*', yavas)
         await pg.goto(U, wait_until='domcontentloaded'); await pg.wait_for_timeout(300)
         check('liste gelmeden sekmeler çizili', await pg.locator('.tab').count() == 4)
-        check('liste gelmeden renk anahtarı çizili (şifresiz: 3 renk)', await pg.locator('details.key .kc:visible').count() == 3)
+        check('liste gelmeden renk anahtarı çizili (şifresiz: 4 renk)', await pg.locator('details.key .kc:visible').count() == 4)
         y0 = await pg.evaluate("document.querySelector('#q').getBoundingClientRect().top")
         await pg.wait_for_selector('.grid', timeout=10000)
         y1 = await pg.evaluate("document.querySelector('#q').getBoundingClientRect().top")
@@ -26,11 +26,11 @@ async def main():
         await pg.unroute('**/data.json*')
         await pg.evaluate("localStorage.removeItem('gk-son'); localStorage.setItem('gk-dom','gida')"); await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(400)
         # D) renk anahtarı
-        check('anahtar kapalı başlar, 3 etiket (Bizim listemiz şifresiz görünmez)', not await pg.locator('details.key').get_attribute('open') and await pg.locator('.kc').count() == 3)
+        check('anahtar kapalı başlar, 4 etiket (Bizim listemiz şifresiz görünmez)', not await pg.locator('details.key').get_attribute('open') and await pg.locator('.kc').count() == 4)
         h_key = await pg.evaluate("document.querySelector('details.key').getBoundingClientRect().height")
         check('anahtar ilk ekranda az yer kaplıyor (<140 px)', h_key < 140, h_key)
         await pg.click('details.key summary'); await pg.wait_for_timeout(150)
-        check('dokununca açıklama açılıyor', await pg.locator('details.key[open] .lg').count() == 3)
+        check('dokununca açıklama açılıyor', await pg.locator('details.key[open] .lg').count() == 4)
         await pg.click('.tab[data-dom=kozmetik]'); await pg.wait_for_timeout(200); await pg.click('.tab[data-dom=gida]'); await pg.wait_for_timeout(200)
         check('yeniden çizimde açık kalıyor', await pg.locator('details.key[open]').count() == 1)
         # B) sekme geçişi geçici
@@ -111,7 +111,7 @@ async def main():
         card = pg.locator('article.v-us').first
         check('boş sekmede sade kart (önce ekle düğmesi, uzun metin yok)', await card.locator('.us-e').count() == 0 and await card.locator(':scope > .addb').count() == 1, await card.inner_text())
         check('boşken başlıkta 0 yazmıyor', (await pg.locator('.sec', has_text='Bizim listemiz').inner_text()).strip() == 'Bizim listemiz')
-        check('şifre kayıtlıyken renk anahtarında 4 renk', await pg.locator('.kc').count() == 4)
+        check('şifre kayıtlıyken renk anahtarında 5 renk', await pg.locator('.kc').count() == 5)
         # K) son kontrol 2 haftadan eskiyse (internetsiz kalındıysa ya da kontrol yapılamadıysa) belirgin uyarı
         veri = json.load(open(os.path.join(KOK, 'tests', 'veri', 'data.json'), encoding='utf-8'))
         kt = datetime.fromisoformat(veri['checked'])
