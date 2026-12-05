@@ -48,7 +48,7 @@ CATS = [
     ('maya', 'Maya', 'gida', 'maya', [r'^maya\b']),
     ('mayonez', 'Mayonez', 'gida', 'sos', [r'^mayonez']),
     ('meyve-suyu', 'Meyve suyu', 'gida', 'icecek', [r'^meyve sulari', r'^meyve suyu']),
-    ('aromali-sut', 'Meyve aromalı süt', 'gida', 'sut', [r'^meyve aromali sut']),
+    ('aromali-sut', 'Aromalı süt', 'gida', 'sut', [r'^meyve aromali sut']),
     ('bitkisel-icecek', 'Gazlı ve bitkisel içecekler', 'gida', 'icecek', [r'^gazli', r'^badem sutu']),
     ('maden-suyu', 'Maden suyu', 'gida', 'icecek', [r'^maden suyu']),
     ('toz-icecek', 'Toz içecekler', 'gida', 'icecek', []),   # yalnızca Çölyak Hastaları Derneği listesinde
@@ -136,6 +136,7 @@ CATS = [
     ('vanilya', 'Vanilya', 'gida', 'pasta-malz', [r'^vanilya']),
     ('yogurt', 'Yoğurt', 'gida', 'sut', [r'^yogurt']),
     ('yulaf', 'Yulaf', 'gida', 'un', [r'^yulaf']),
+    ('zeytin', 'Zeytin', 'gida', 'konserve', []),   # yalnızca Çölyak Hastaları Derneği listesinde
     # kozmetik / bakım
     ('kozmetik-oku', 'Etiketi okunacak bakım markaları', 'kozmetik', 'etiket',
      [r'kisisel bakim ve temizlik']),
@@ -181,6 +182,7 @@ CAT_WORDS = {
     'deodorant': 'deodorant', 'sampuan': 'sampuan sampuanlari', 'atistirmalik': 'atistirmalik atistirmaliklar',
     'karabugday': 'karabugday unu', 'keciboynuzu': 'keciboynuzu unu', 'hindistan-cevizi': 'hindistan cevizi',
     'jambon': 'jambon', 'pasta': 'pasta', 'bebek': 'bebek mama mamasi mamalari', 'toz-icecek': 'toz icecek icecegi', 'sutlu-tatli': 'sutlu tatli tatlilari', 'pestil': 'pestil pestili kome',
+    'zeytin': 'zeytin zeytini zeytinleri',
 }
 
 GENERIC_WORDS = set('''

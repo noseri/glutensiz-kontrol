@@ -2,6 +2,8 @@
 """Çölyak Hastaları Derneği (ÇHD) listesinin derlenmesi: python3 tests/test_chd_derle.py
 
 - Google Sites sayfası sade HTML'e çevriliyor (fetch.py), satırlar doğru türde ayrışıyor (uyarı, koşullu, not, ürün).
+- Sayfa yapısı: marka blokları (kalın başlık, numaralı firma listesi, madde işaretleri), satır sonundaki marka,
+  uyarıdan sonra biten blok, "X üretimi Y", alt marka; kategori satırın kendi ürün adından.
 - Mekân ve belediye kafesi sayfaları alanlarına ayrılıyor.
 - ÇHD eklenince İstanbul/Ankara satırları ve grupların kararı birebir aynı kalıyor (bilgi amaçlı).
 - Çelişki: ÇHD'nin "gluten içerir" dediği ürünü onaylayan satır işaretleniyor; şartlı satır işaretlenmiyor.
@@ -10,7 +12,7 @@
 import copy, importlib.util, json, os, subprocess, sys, tempfile
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KOK, 'scripts'))
-from derle.chd import chd_rows, neg_kind, parse_chd_ilac, parse_chd_list, parse_chd_venues, strip_marker   # noqa: E402
+from derle.chd import _classify, chd_rows, neg_kind, parse_chd_ilac, parse_chd_list, parse_chd_venues, strip_marker   # noqa: E402
 from derle.metin import norm   # noqa: E402
 import fetch   # noqa: E402
 spec = importlib.util.spec_from_file_location('gk', os.path.join(KOK, 'scripts', 'pipeline.py'))
@@ -45,7 +47,7 @@ check('satırlar: kalın oran ve baştaki kalın kısım', r[1]['lead'] == 'ZEMA
 for t, beklenen in [('TAT Barbunya Pilaki (GLUTEN içerir)', 'warn'), ("M&M's CRISPY 36G Gluten içerir", 'warn'),
                     ('PARTY CİPSLER ARTIK GLUTEN İÇERİYOR SAKIN YEMEYİN', 'warn'), ('Soya sosu (Glutenli)', 'warn'),
                     ('Altınkılıç Kefir(Sadece kayısı keten tohumlu kefirli yoğurtta gluten var.)', None),
-                    ('Nuri Toplar sade kahveleri glutensizdir - Dikkat Sütlü kahveleri gluten içerir', None),
+                    ('Nuri Toplar sade kahveleri glutensizdir - Dikkat Sütlü kahveleri gluten içerir', 'read'),
                     ('Haribo ( üzerini okuyun ) jelly Chocs lerde iz miktarda gluten içerebilir yazar', 'read'),
                     ('Snickers Bar 50G Glutensiz', None), ('Başyazıcı sucuk gluten içermez', None)]:
     check(f'tür: "{t[:42]}" → {beklenen}', neg_kind(t) == beklenen, neg_kind(t))
@@ -66,9 +68,12 @@ by = {l['text']: l for l in ls}
 check('yiyecek: başlıktan önceki tanıtım satırları alınmıyor', 'GLUTENSİZ FİRMA ONAYLI YİYECEKLER' not in by)
 check('yiyecek: kırmızı-altı çizili başlık kategori oluyor', by['Kinder Surprise']['cat'] == 'cikolata' and by['TAT Barbunya Pilaki (GLUTEN içerir)']['cat'] == 'konserve')
 check('yiyecek: kırmızı "GLUTEN İÇEREN" başlığı ve altındaki kırmızı madde uyarı', by['KİNDER GLUTEN İÇEREN ÜRÜNLERİMİZ:']['kind'] == 'warn' and by['Kinder Bueno']['kind'] == 'warn')
-check('yiyecek: "... DIŞINDAKİLER SERBEST" notu uyarı bloğunu bitiriyor', by['NOT: KİNDER İN BU ÜRÜNLERİ DIŞINDAKİLER SERBEST']['kind'] == 'note' and by['ZEMAK Bitter Çikolata']['kind'] is None)
+kn = by.get('KİNDER İN BU ÜRÜNLERİ DIŞINDAKİLER SERBEST', {})
+check('yiyecek: "NOT: ... DIŞINDAKİLER SERBEST" uyarı bloğunu bitiriyor; markalı satır, "NOT:" atılıyor', kn.get('kind') is None and kn.get('bk') == 'kinder'
+      and by['ZEMAK Bitter Çikolata']['kind'] is None, kn)
 check('yiyecek: baştaki kalın marka adı bağlam oluyor', by['ZEMAK Bitter Çikolata']['ctx'] == 'zemak' and by['Fıstıklı Tablet']['ctx'] == 'zemak')
 check('yiyecek: tek başına kırmızı "(GLUTEN içerir)" satırı uyarı', by['TAT Barbunya Pilaki (GLUTEN içerir)']['kind'] == 'warn')
+check('yiyecek: büyük harfli ad + küçük harfli ürün → marka yalnız ad ("TAT")', by['TAT Barbunya Pilaki (GLUTEN içerir)']['bk'] == 'tat', by['TAT Barbunya Pilaki (GLUTEN içerir)'].get('bk'))
 check('yiyecek: satır içi ara başlık ("TURŞU : ...") kategori + not', by.get('Bütün turşular serbest', {}).get('cat') == 'tursu' and by['Bütün turşular serbest']['kind'] == 'note')
 check('yiyecek: fotoğraf açıklaması gibi gürültü alınmıyor', not any('Fotoğraf' in t for t in by))
 
@@ -78,6 +83,45 @@ ls = parse_chd_list(icecek, False)
 by = {l['text']: l for l in ls}
 check('içecek: biçimsiz başlıklar ("KAHVE:") kategori', by['Cezbeli Türk Kahvesi']['cat'] == 'kahve' and by['Dimes 7/24 karışık meyve suyu gluten içerir']['cat'] == 'meyve-suyu')
 check('içecek: "gluten içerir" satırı uyarı, genel "hepsi serbest" notu not', by['Dimes 7/24 karışık meyve suyu gluten içerir']['kind'] == 'warn' and by['BÜTÜN UHT SÜTLER SERBEST BURDA İSMİ YOKSA BİLE']['kind'] == 'note')
+# ---- sayfa yapısı: bloklar, markalar, kategoriler (gerçek sayfadaki kalıplarla)
+yapi = page('\n'.join([
+    '<p><strong>GLUTENSİZ FİRMA ONAYLI YİYECEKLER</strong></p>',
+    '<p class="r u"><strong>SOSLAR</strong></p>',
+    '<p><strong>KOZA GIDA ÜRÜNLERİ</strong></p>',
+    '<p>1-BEYAZ ÇİKOLATA SOS 2 LT X 3 ADET</p>', '<p>2-DIJON HARDALI 210 Gr. X 12 Ad.</p>', '<p>3-RENDE MOZARELLA 2 KG X 6 PK</p>',
+    '<p>4-15 cm MISIRLI TORTİLLA EKMEĞİ 60 Ad.</p>',
+    '<p>TAT Pastavilla Bahçe Sos (GLUTEN içerir)</p>', '<p>Limon sosu Glutensiz</p>',
+    '<p class="r u"><strong>ŞEKERLEMELER</strong></p>',
+    '<p><strong>HACI ŞERİF</strong></p>', '<p>*Fıstıklı lokum</p>', '<p>*Bademli lokum</p>',
+    '<p>1-Antep fıstıklı krokan(pike) TEMPO</p>',
+    '<p><strong>EVLİYA</strong></p>', '<p>Evliya akide şekeri</p>', '<p class="r">Evliya buğdaylı lokum gluten içerir</p>', '<p>Kuzeyli helva</p>',
+    '<p class="r u"><strong>SALÇALAR</strong></p>',
+    '<p><strong>TAT ÜRÜNLERİ</strong></p>', '<p>TATLI BİBER SALÇASI- ACI- BİBER SALÇASI-KETÇAP-MAYONEZ-DOMATES PÜRESİ</p>',
+    '<p class="r u"><strong>MAYA</strong></p>', '<p>Mauri üretimi Efsane hamur mayası</p>']))
+core = {'names': {'pastavilla': 'Pastavilla', 'tat': 'Tat', 'efsane': 'Efsane'}, 'count': {'pastavilla': 2, 'tat': 5, 'efsane': 1},
+        'cats': {}}
+ls = parse_chd_list(yapi, True, core)
+by = {l['text']: l for l in ls}
+koza = [l for l in ls if l['bk'] == 'kozagida']
+check('yapı: numaralı firma listesinin bütün satırları başlıktaki markada', len(koza) == 4 and koza[0]['bdisp'] == 'Koza Gıda', [l['text'] for l in koza])
+check('yapı: firma listesinde kategori her ürünün kendi adından (çikolata sosu, hardal, peynir, tortilla)',
+      [l['cat'] for l in koza] == ['cikolata-sosu', 'hardal', 'peynir', 'lavas'], [l['cat'] for l in koza])
+p = by['TAT Pastavilla Bahçe Sos (GLUTEN içerir)']
+check('yapı: üretici + İstanbul/Ankara markası → o marka; genel başlık altında belirli tür (makarna sosu)',
+      p['bk'] == 'pastavilla' and p['cat'] == 'makarna-sosu' and p['kind'] == 'warn', p)
+check('yapı: markasız satırın türü de belirli ("Limon sosu" → limon sosu)', by['Limon sosu Glutensiz']['cat'] == 'limon-sosu' and not by['Limon sosu Glutensiz']['bk'])
+check('yapı: kalın marka başlığının altındaki maddeler o markada', by['Fıstıklı lokum']['bk'] == by['Bademli lokum']['bk'] == 'haciserif')
+check('yapı: satır sonundaki büyük harfli marka ("... TEMPO")', by['Antep fıstıklı krokan(pike) TEMPO']['bk'] == 'tempo')
+check('yapı: kırmızı uyarıdan sonraki yeni ad bloğu bitiriyor', by['Evliya buğdaylı lokum gluten içerir']['kind'] == 'warn'
+      and by['Kuzeyli helva']['bk'] != 'evliya' and by['Evliya akide şekeri']['cat'] == 'sekerleme', by['Kuzeyli helva'].get('bk'))
+tat = [l for l in ls if l['bk'] == 'tat']
+check('yapı: tireyle sıralanmış firma ürünleri ayrı satır, her biri kendi kategorisinde',
+      [l['text'] for l in tat] == ['TATLI BİBER SALÇASI', 'ACI BİBER SALÇASI', 'KETÇAP', 'MAYONEZ', 'DOMATES PÜRESİ']
+      and [l['cat'] for l in tat] == ['salca', 'salca', 'ketcap', 'mayonez', 'domates'], [(l['text'], l['cat']) for l in tat])
+check('yapı: "X üretimi Y" → Y markası', by['Mauri üretimi Efsane hamur mayası']['bk'] == 'efsane')
+for t, c in [('Dijon hardalı', 'hardal'), ('Peynirli poğaça', None), ('Pastavilla Bahçe Sos', 'makarna-sosu'), ('Bitter çikolata', 'cikolata')]:
+    check(f'ürün türü: "{t}" → {c}', _classify(norm(t), first=True)[0] == c, _classify(norm(t), first=True))
+
 il = parse_chd_ilac(page('<p><strong> MOBİL CİHAZLARDA ARAMA YAPMAK İÇİN </strong></p>\n<p>PAROL 500 MG 20 TABLET(8699717010109)</p>'))
 check('ilaç: satır barkoduyla aynen, tanıtım alınmıyor', [l['text'] for l in il] == ['PAROL 500 MG 20 TABLET(8699717010109)'] and il[0]['domain'] == 'ilac')
 

@@ -10,11 +10,11 @@ import datetime
 import re
 
 from .metin import fuzzkey, norm, stem, tr_title
-from .kategoriler import CAT, GENERIC_WORDS
+from .kategoriler import CAT, CAT_WORDS, GENERIC_WORDS
 from .markalar import BRAND_NAME, detect_brand
 from .ortak import ALL_FREE_RX, BY_ID, DESC_NOISE, INVENTORY
 from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
-from .chd import NAMES as CHD_NAMES, name_form, parse_chd_ilac, parse_chd_list, parse_chd_venues
+from .chd import parse_chd_ilac, parse_chd_list, parse_chd_venues
 from .zenginlestir import assign_brand, classify, descriptor, elements, is_generic, strip_urls
 from .esles import brand_display, match_ilac, match_lines, unify_brands
 
@@ -159,25 +159,39 @@ def add_chd(pages, lines, disp, extras):
     """Çölyak Hastaları Derneği satırlarını İstanbul/Ankara sonuçlarına dokunmadan hazırlar (bilgi amaçlı).
 
     Sayfalar yoksa (eski kayıt) boş liste döner. Satır kimlikleri İstanbul/Ankara satırlarının ardından gelir.
-    Markalar İstanbul/Ankara'daki yazımla birleştirilir (aynı kartta görünsün diye); çelişkiler find_conflicts'te.
+    Marka ve kategori yiyecek/içecek ayrıştırıcısında (chd.parse_chd_list) sayfanın blok yapısına göre belirlenir;
+    İstanbul/Ankara'daki markalar aynı anahtarla yazılır (aynı kartta görünsün diye). Çelişkiler find_conflicts'te.
     """
     if not all(k in pages for k in ('chd_gida', 'chd_icecek', 'chd_ilac')):
         return []
-    chd = parse_chd_list(pages['chd_gida'][0], True) + parse_chd_list(pages['chd_icecek'][0], False) + \
+    core = {'names': {}, 'count': {}, 'cats': {}}
+    for ln in lines:
+        b = ln.get('brand')
+        if b and ln['kind'] in ('ok', 'read', 'warn') and ln['domain'] != 'ilac':
+            core['names'][b] = disp.get(b, b)
+            core['count'][b] = core['count'].get(b, 0) + 1
+            core['cats'].setdefault(b, set()).add(ln['cat'])
+    chd = parse_chd_list(pages['chd_gida'][0], True, core) + parse_chd_list(pages['chd_icecek'][0], False, core) + \
         parse_chd_ilac(pages['chd_ilac'][0])
     base = len(lines)
     for k, ln in enumerate(chd):
         ln['id'] = base + k
         classify(ln)
-    for ln in chd:   # İstanbul/Ankara'nın marka ataması bitti: envantere eklemek onları değiştirmez
-        if ln['kind'] in ('ok', 'read') and ln['domain'] != 'ilac':
-            k, _ = detect_brand(ln['n'])
-            if k:
-                INVENTORY[k] = INVENTORY.get(k, 0) + 1
+    names = {}
     for ln in chd:
-        assign_brand(ln)
+        if ln['domain'] == 'ilac':
+            assign_brand(ln)
+        else:
+            ln['brand'], ln['span'] = ln.get('bk'), None
+            if ln['brand'] and ln['kind'] == 'note':
+                ln['kind'] = 'ok'   # ayrıştırıcı markalı satırı not saymadı ("Firmamızda gluten içerikli … bulunmamaktadır")
+            if ln['brand'] and ln.get('bdisp'):
+                names.setdefault(ln['brand'], ln['bdisp'])
+            if ln['brand'] is None and ln['kind'] in ('ok', 'read'):
+                ln['kind'] = 'note'   # markasız satır ("Türk kahvesi", "Matcha çayı"): kategoride genel bilgi olarak
         b = ln.get('brand')
-        if b and (len(b) < 3 or not re.search(r'[a-z]{2}', b) or b in CHD_NOT_BRAND):
+        if b and b not in BRAND_NAME and b not in core['names'] and \
+                (len(b) < 3 or not re.search(r'[a-z]{2}', b) or b in CHD_NOT_BRAND):
             ln['brand'] = None   # "%50 kakaolu …", "si", "yazıyorsa": marka değil
         if ln['kind'] == 'note' and ALL_FREE_RX.search(ln['n']):
             ln['af'] = True
@@ -198,18 +212,11 @@ def add_chd(pages, lines, disp, extras):
         else:
             ln['desc'], ln['generic'] = [], False
     find_conflicts(lines, chd)
-    first = {}
+    cd = brand_display([ln for ln in chd if ln['domain'] == 'ilac'])
     for ln in chd:
-        if ln.get('brand'):
-            first.setdefault(ln['brand'], ln['text'])
-    cd = brand_display(chd)
-    for b in first:
-        if b in disp:
-            continue
-        name = cd.get(b, b)
-        if name == b:   # metinden ad bulunamadı: satırın başındaki yazım, bağlam başlığı ya da baş harfi büyük anahtar
-            name = name_form(b, first[b]) or CHD_NAMES.get(b) or tr_title(b)
-        disp[b] = name
+        b = ln.get('brand')
+        if b and b not in disp:
+            disp[b] = names.get(b) or cd.get(b) or tr_title(b)
     return chd
 
 
@@ -220,12 +227,17 @@ proteini kodlu kod urunlerimiz urunleri urunu urunler eser iz miktarda miktar al
 sakin artik dikkat bar'''.split())
 
 
-def _ctoks(ln):
-    """Çelişki karşılaştırması için ürün kelimeleri (marka, genel kelimeler, ölçüler ve uyarı kelimeleri hariç)."""
+_CATW = {w for v in CAT_WORDS.values() for w in v.split()}
+
+
+def _ctoks(ln, cat_words=False):
+    """Çelişki karşılaştırması için ürün kelimeleri (marka, genel kelimeler, ölçüler ve uyarı kelimeleri hariç);
+    cat_words=False ise kategori adları da ("sos", "suyu", "chocolate") — örtüşme ölçüsü bunlarla şişmesin."""
     bw = set(norm(BRAND_NAME.get(ln['brand'], '')).split()) | {ln['brand']}
     out = set()
     for t in strip_urls(ln['n']).split():
-        if t in bw or t in GENERIC_WORDS or t in DESC_NOISE or t in CONFLICT_STOP or len(t) < 3 or t[0].isdigit():
+        if t in bw or t in GENERIC_WORDS or t in DESC_NOISE or t in CONFLICT_STOP or len(t) < 3 or t[0].isdigit() or \
+                (t in _CATW and not cat_words):
             continue
         out.add(stem(t))
     return out
@@ -255,8 +267,10 @@ def find_conflicts(lines, chd):
             if CAT[m['cat']]['family'] != fam or (m['src'], m['brand'], fam) in warned:
                 continue
             mt = _ctoks(m)
-            if not mt:
-                hit = True   # marka geneli onay ("Dimes") ↔ markanın bir ürünü için uyarı
+            if not _ctoks(m, True):
+                hit = m['cat'] == w['cat']   # marka geneli onay ("Dimes") ↔ aynı kategoride markanın bir ürünü
+            elif not mt:
+                hit = False   # yalnız kategori adı: "Kinder Chocolate" bir üründür, marka geneli değil
             else:
                 common = wt & mt
                 hit = bool(common) and (wt <= mt or len(common) >= 2) and not m.get('caution')
