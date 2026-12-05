@@ -831,6 +831,7 @@ def parse_chd_list(page, styled, core=None):
         ln['bk'] = key
         ln['_n'] = norm(text)
         ln['_blk'] = blk
+        ln['_hc'] = st['cat']
         lines.append(ln)
         return ln
 
@@ -1102,8 +1103,11 @@ def parse_chd_list(page, styled, core=None):
         seen.add(sig)
         ln['bdisp'] = nm.disp.get(ln['bk']) if ln['bk'] else None
         ln['ctx'] = ln['bk']
+        if ln['cat'] != ln['_hc']:   # ürün kendi adıyla başka kategoride: sayfa başlığı ("KOKOREÇ") onu anlatmıyor
+            hdr = (ln['_blk'] or {}).get('hdr')
+            ln['h'] = hdr['text'] if hdr is not None and hdr is not ln else ''
         ln['domain'] = CAT[ln['cat']]['domain']
-        for k in ('_n', '_blk', '_num', '_tr', '_drop'):
+        for k in ('_n', '_blk', '_num', '_tr', '_drop', '_hc'):
             ln.pop(k, None)
         out.append(ln)
     return out

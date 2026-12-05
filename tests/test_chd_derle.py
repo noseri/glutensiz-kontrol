@@ -109,6 +109,8 @@ check('yapı: firma listesinde kategori her ürünün kendi adından (çikolata 
 p = by['TAT Pastavilla Bahçe Sos (GLUTEN içerir)']
 check('yapı: üretici + İstanbul/Ankara markası → o marka; genel başlık altında belirli tür (makarna sosu)',
       p['bk'] == 'pastavilla' and p['cat'] == 'makarna-sosu' and p['kind'] == 'warn', p)
+check('yapı: ürün başka kategorideyse sayfa başlığı yerine firma başlığı görünüyor (yoksa başlık yok)',
+      koza[2]['h'] == 'KOZA GIDA ÜRÜNLERİ' and p['h'] == '' and by['Fıstıklı lokum']['h'] == 'HACI ŞERİF', (koza[2]['h'], p['h'], by['Fıstıklı lokum']['h']))
 check('yapı: markasız satırın türü de belirli ("Limon sosu" → limon sosu)', by['Limon sosu Glutensiz']['cat'] == 'limon-sosu' and not by['Limon sosu Glutensiz']['bk'])
 check('yapı: kalın marka başlığının altındaki maddeler o markada', by['Fıstıklı lokum']['bk'] == by['Bademli lokum']['bk'] == 'haciserif')
 check('yapı: satır sonundaki büyük harfli marka ("... TEMPO")', by['Antep fıstıklı krokan(pike) TEMPO']['bk'] == 'tempo')
