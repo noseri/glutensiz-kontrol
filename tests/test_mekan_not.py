@@ -17,8 +17,10 @@ async def mekanlar(pg):
     await pg.click('[data-dom=mekan]'); await pg.wait_for_timeout(300)
     if await pg.locator('.il[data-il="İstanbul"]').count():
         await pg.click('.il[data-il="İstanbul"]'); await pg.wait_for_timeout(200)
+BITSIN = "e => Promise.all(e.getAnimations({subtree: true}).map(x => x.finished.catch(() => 0)))"   # açılış animasyonu bitmeden renk karşıtlığı ölçülmez
 async def gittik(pg, ad):
     await kart(pg, ad).locator('button.vn-b[data-mn]').click(); await pg.wait_for_selector(DLG + '[open]')
+    await pg.locator(DLG).evaluate(BITSIN)
 async def yenile(pg):
     await pg.reload(); await pg.wait_for_selector('.vn'); await pg.wait_for_timeout(900)
 
@@ -83,6 +85,7 @@ async def main():
         bas = await a.locator('#out .sec').all_inner_texts()
         check('Gittiklerimiz: önce dokunanlar, sonra güvenli bulduklarımız', [x.split('\n')[0] for x in bas[:2]] == ['Bize dokunanlar', 'Güvenli bulduklarımız'], bas)
         check('Gittiklerimiz: kartta il de yazıyor', 'İstanbul' in await kart(a, 'Glutensiz.com').locator('.vn-m').inner_text())
+        await a.locator('#out').evaluate(BITSIN)
         v = await axe_ihlal(a, '#out'); check('Gittiklerimiz erişilebilir (axe)', not v, v)
         await ekran(a, 'mekan_gittiklerimiz')
         # durum satırına dokununca geçmiş; başkasının kaydı silinemez

@@ -71,4 +71,7 @@ def axe():
 
 async def axe_ihlal(pg, secici='document'):
     hedef = 'document' if secici == 'document' else "document.querySelector(%s)" % json.dumps(secici)
+    # açılış ve geçiş animasyonları bitmeden ölçülmez: yarı saydam metin renk karşıtlığında yanlış ihlal verir (hızlı makinede)
+    await pg.evaluate("Promise.race([Promise.all(document.getAnimations().filter(a => a.effect && isFinite(a.effect.getComputedTiming().endTime))"
+                      ".map(a => a.finished.catch(() => 0))), new Promise(r => setTimeout(r, 3000))])")
     return await pg.evaluate(axe() + "; axe.run(" + hedef + ", {runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}).then(r => r.violations.map(v => v.id + ':' + v.nodes.length))")
