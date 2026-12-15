@@ -337,3 +337,159 @@ function tpHome(){
     TPT.filter(([k]) => g[k].length).map(([k, n, ic, c]) => '<button class="tt' + (c ? ' ' + c : '') + '" data-tpt="' + k + '" aria-pressed="' + (k === tab) + '">' + ICON[ic] + '<span>' + n + '</span><b>' + g[k].length + '</b></button>').join('') + '</div>' +
     g[tab].slice(0, 40).map(p => tpRow(p, tab)).join('') + '</article>';
 }
+
+// ---- mekân notları: "gittik, güvenliydi" ve "bize dokundu" (kişisel; her ziyaret ayrı kayıt, kişi yalnız kendi kaydını siler)
+// Mekân anahtarı 'm|<kalıcı numara>' (haftalık derleme verir); kayıtta o anki ad ve yer de durur: mekân listeden çıksa da ne olduğu bilinir.
+let MN = {rows: [], byKey: new Map()}, mnDlg = null, mnCur = null, mnS = {dokundu: false, dneden: null};
+function setMn(rows){
+  MN = {rows: (Array.isArray(rows) ? rows : []).filter(r => r && /^m\|\d+$/.test(r.anahtar) && r.kisi && r.id != null &&
+    (r.tur === 'guvenli' || r.tur === 'dokundu') && /^\d{4}-\d{2}-\d{2}$/.test(r.tarih)).sort(dokSira), byKey: new Map()};
+  MN.rows.forEach(r => (MN.byKey.get(r.anahtar) || MN.byKey.set(r.anahtar, []).get(r.anahtar)).push(r));
+}
+function saveMn(){ lsSet('gk-mekan', JSON.stringify(MN.rows)); }
+if (KIS()){ try { setMn(JSON.parse(lsGet('gk-mekan') || '[]')); } catch (e) {} } else lsSet('gk-mekan', null);
+const mnSig = () => MN.rows.map(r => r.id).join(',');
+const venueKey = v => v && v.n ? 'm|' + v.n : '';
+const kisaTarih = t => { const [y, m, d] = t.split('-').map(Number); return d + ' ' + MONTHS[m - 1].slice(0, 3) + (y !== new Date().getFullYear() ? ' ' + y : ''); };
+const mnYer = v => [v.semt && v.semt !== v.ilce ? v.semt : '', v.ilce, v.il].filter(Boolean).join(', ');
+// kartta: önce "bize dokundu" (uyarı), sonra kimin ne zaman güvenli bulduğu; dokununca pencere (geçmiş, kendi kaydını silme)
+function mnStatus(v){
+  if (!KIS()) return '';
+  const rs = MN.byKey.get(venueKey(v)) || [];
+  if (!rs.length) return '';
+  const dk = rs.filter(r => r.tur === 'dokundu'), ok = rs.filter(r => r.tur === 'guvenli');
+  let h = '';
+  if (dk.length){
+    const r = dk[0];
+    h += '<button type="button" class="vn-st dk" data-mn="' + v.n + '">' + ICON.warn + '<span><b>Bize dokundu</b> · ' + fmtDate(r.tarih) + ' · ' + esc(r.kisi) +
+      (r.notu ? ' — “' + esc(r.notu) + '”' : '') + (DNEDEN[r.neden] ? ' · ' + esc(DNEDEN[r.neden][0]) : '') + (dk.length > 1 ? ' · ' + dk.length + ' kayıt' : '') + '</span></button>';
+  }
+  if (ok.length){
+    const son = new Map(); ok.forEach(r => { if (!son.has(r.kisi)) son.set(r.kisi, r); });
+    const not = ok.find(r => r.notu);
+    h += '<button type="button" class="vn-st ok" data-mn="' + v.n + '">' + ICON.ok + '<span><b>Güvenliydi</b> · ' +
+      [...son.values()].map(r => esc(r.kisi) + ' ' + kisaTarih(r.tarih)).join(' · ') + (ok.length > son.size ? ' · ' + ok.length + ' kez' : '') +
+      (not ? ' — “' + esc(not.notu) + '”' : '') + '</span></button>';
+  }
+  return h;
+}
+const mnBtn = v => KIS() && v.n ? '<button type="button" class="vn-b" data-mn="' + v.n + '">' + ICON.ok + 'Gittik</button>' : '';
+const mnText = r => '<b>' + fmtDate(r.tarih) + '</b> · ' + esc(r.kisi) + ' · ' + (r.tur === 'dokundu' ? '<span class="dkw">Bize dokundu</span>' : 'Güvenliydi') +
+  (r.notu ? ' — “' + esc(r.notu) + '”' : '') + (r.tur === 'dokundu' && DNEDEN[r.neden] ? ' · ' + esc(dnText(r.neden)) : '');
+function buildMn(){
+  const d = document.createElement('dialog');
+  d.className = 'sheet'; d.setAttribute('aria-labelledby', 'mnH');
+  d.innerHTML = '<form novalidate>' +
+    '<h3 id="mnH" class="tp-t" tabindex="-1" autofocus></h3><p class="lead" id="mnSub"></p>' +
+    '<ul class="dk-l mn-l" id="mnL" hidden></ul>' +
+    '<label class="fl">Ne zaman?<input name="mtarih" type="date"></label>' +
+    '<label class="fl"><span id="mnNotL"></span><input name="mnotu" maxlength="200" autocomplete="off" enterkeyhint="done"></label>' +
+    '<fieldset class="rad"><legend>Nasıldı?</legend><div class="tp-b">' +
+      '<button type="button" class="tpb" data-m="guvenli">' + ICON.ok + 'Güvenliydi</button>' +
+      '<button type="button" class="tpb dok" data-m="dokundu" aria-pressed="false">' + ICON.warn + 'Bize dokundu</button>' +
+    '</div><p class="tp-ip" id="mnIp">“Güvenliydi”ye dokununca hemen kaydedilir; not yazacaksanız önce yazın.</p></fieldset>' +
+    '<fieldset class="dk-n" data-mdk hidden><legend>Olası neden <span class="opt">· isteğe bağlı</span></legend><div class="dk-nb">' +
+      Object.entries(DNEDEN).map(([k, [n, alt]]) => '<button type="button" class="nb" data-dn="' + k + '" aria-pressed="false">' + n + (alt ? '<small>' + alt + '</small>' : '') + '</button>').join('') +
+    '</div></fieldset>' +
+    '<p class="small" data-mdk hidden>Kaydedince ikinizde de bu mekânın kartında uyarı olarak görünür.</p>' +
+    '<p class="err" role="alert"></p>' +
+    '<div class="acts"><button type="button" class="btn2" data-kapat="1">Kapat</button><button type="submit" class="btn" hidden>Kaydet</button></div></form>';
+  document.body.appendChild(d);
+  // klavyede Enter: yalnız "bize dokundu" açıkken kaydeder; "güvenliydi" düğmeyle seçilir, not yazarken yanlışlıkla kaydedilmez
+  d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); if (mnS.dokundu) mnKaydet('dokundu'); else if (document.activeElement) document.activeElement.blur(); });
+  d.addEventListener('click', e => {
+    if (e.target === d || e.target.closest('[data-kapat]')) return d.close();
+    const sil = e.target.closest('[data-msil]'), evet = e.target.closest('[data-msilevet]');
+    if (sil){ sil.outerHTML = '<span class="cf">Silinsin mi? <button type="button" class="lnk yes" data-msilevet="' + (+sil.dataset.msil) + '">Evet, sil</button><button type="button" class="lnk" data-msilhayir="1">Vazgeç</button></span>'; return; }
+    if (evet) return mnSil(+evet.dataset.msilevet, evet);
+    if (e.target.closest('[data-msilhayir]')) return mnListe();
+    const nb = e.target.closest('.nb'); if (nb){ mnS.dneden = mnS.dneden === nb.dataset.dn ? null : nb.dataset.dn; return mnPaint(); }
+    const b = e.target.closest('.tpb'); if (!b) return;
+    if (b.dataset.m === 'guvenli') return mnKaydet('guvenli');
+    mnS.dokundu = !mnS.dokundu; mnPaint();
+    if (mnS.dokundu) d.querySelector('[name=mnotu]').focus();
+  });
+  d.addEventListener('close', () => document.documentElement.classList.remove('modal'));
+  return d;
+}
+function mnPaint(){
+  const q = x => mnDlg.querySelector(x);
+  q('.tpb[data-m=dokundu]').setAttribute('aria-pressed', String(mnS.dokundu));
+  mnDlg.querySelectorAll('[data-mdk]').forEach(x => { x.hidden = !mnS.dokundu; });
+  mnDlg.querySelectorAll('.nb').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dn === mnS.dneden)));
+  q('#mnNotL').innerHTML = (mnS.dokundu ? 'Ne oldu, ne yemiştiniz?' : 'Ne yediniz?') + ' <span class="opt">· isteğe bağlı</span>';
+  q('[name=mnotu]').placeholder = mnS.dokundu ? 'ör. akşam karın ağrısı; mantı yemiştik' : 'ör. glutensiz mantı, ayrı tavada pişirdiler';
+  q('#mnIp').hidden = mnS.dokundu;
+  q('.btn').hidden = !mnS.dokundu;
+  q('[data-kapat]').textContent = mnS.dokundu ? 'Vazgeç' : 'Kapat';
+}
+function mnListe(){
+  const rs = MN.byKey.get(mnCur.anahtar) || [], ul = mnDlg.querySelector('#mnL');
+  ul.hidden = !rs.length;
+  ul.innerHTML = rs.map(r => '<li>' + mnText(r) + (r.kisi === USNAME ? ' <button type="button" class="lnk" data-msil="' + (+r.id) + '">Sil</button>' : '') + '</li>').join('');
+}
+function openMn(n){
+  if (!KIS() || !D) return;
+  const v = venues().find(x => x.n === n), k = 'm|' + n, eski = (MN.byKey.get(k) || [])[0];
+  if (!v && !eski) return;
+  mnCur = v ? {anahtar: k, mekan: (v.ad + (v.sube ? ' ' + v.sube : '')).slice(0, 120), yer: mnYer(v).slice(0, 80), alt: mnYer(v)}
+    : {anahtar: k, mekan: eski.mekan, yer: eski.yer || '', alt: [eski.yer, 'listelerde artık yok'].filter(Boolean).join(' · ')};
+  mnDlg = mnDlg || buildMn();
+  const f = mnDlg.querySelector('form');
+  f.reset();
+  mnDlg.querySelector('#mnH').textContent = mnCur.mekan;
+  mnDlg.querySelector('#mnSub').textContent = mnCur.alt;
+  const t = f.elements.namedItem('mtarih'); t.value = bugun(); t.max = bugun();
+  mnDlg.querySelector('.err').textContent = '';
+  const b = f.querySelector('.btn'); b.disabled = false; b.textContent = 'Kaydet';
+  mnS = {dokundu: false, dneden: null};
+  mnListe(); mnPaint();
+  document.documentElement.classList.add('modal');
+  if (typeof mnDlg.showModal === 'function') mnDlg.showModal(); else mnDlg.setAttribute('open', '');
+}
+async function mnGonder(path, body){
+  const r = await fetch(API + path, {method: 'POST', headers: jsonH(), body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401){ kilitle('Şifre tanınmadı; Giriş’ten yeniden girin.'); return {kilit: true}; }
+  return {r, j};
+}
+// "Güvenliydi": dokununca kaydedilir, pencere kapanır, bildirimde "Geri al". "Bize dokundu": neden ve notla "Kaydet".
+async function mnKaydet(tur){
+  if (!KIS()) return kilitle();
+  const f = mnDlg.querySelector('form'), el = n => f.elements.namedItem(n), err = mnDlg.querySelector('.err');
+  const kutu = mnDlg.querySelector('.tp-b'), btn = f.querySelector('.btn');
+  if (kutu.getAttribute('aria-busy') === 'true') return;
+  const tarih = el('mtarih').value || bugun();
+  err.textContent = '';
+  if (tarih > bugun()){ err.textContent = 'İleri bir tarih seçilemez.'; el('mtarih').focus(); return; }
+  const body = {anahtar: mnCur.anahtar, mekan: mnCur.mekan, yer: mnCur.yer, tur, tarih, notu: el('mnotu').value.trim(), neden: tur === 'dokundu' ? mnS.dneden : null};
+  kutu.setAttribute('aria-busy', 'true'); btn.disabled = true; btn.textContent = 'Kaydediliyor…';
+  let s;
+  try { s = await mnGonder('/mekan-notu', body); } catch (e) { s = {hata: netErr(e)}; }
+  kutu.removeAttribute('aria-busy'); btn.disabled = false; btn.textContent = 'Kaydet';
+  if (s.kilit) return;
+  if (s.hata || !s.r.ok || !s.j.not){ err.textContent = s.hata || s.j.hata || ('Kaydedilemedi (hata ' + s.r.status + '). Biraz sonra yeniden deneyin.'); return; }
+  setMn([s.j.not].concat(MN.rows)); saveMn();
+  mnDlg.close(); rerender();
+  if (tur === 'guvenli') toast('Kaydedildi: güvenliydi', {ad: 'Geri al', fn: () => mnGeriAl(+s.j.not.id)});
+  else toast('Kaydedildi · “bize dokundu” ikinizde de uyarı olarak görünecek');
+}
+async function mnGeriAl(id){
+  try {
+    const s = await mnGonder('/mekan-notu-sil', {id});
+    if (s.kilit) return;
+    if (s.r.ok || s.r.status === 404){ setMn(MN.rows.filter(x => +x.id !== id)); saveMn(); rerender(); toast('Geri alındı'); return; }
+    toast(s.j.hata || ('Geri alınamadı (hata ' + s.r.status + ').'));
+  } catch (e) { toast(netErr(e)); }
+}
+async function mnSil(id, t){
+  const box = t.closest('.cf'); if (box) box.textContent = 'Siliniyor…';
+  const at = () => { setMn(MN.rows.filter(x => +x.id !== id)); saveMn(); mnListe(); rerender(); };
+  try {
+    const s = await mnGonder('/mekan-notu-sil', {id});
+    if (s.kilit) return;
+    if (s.r.ok){ at(); toast('Kayıt silindi'); return; }
+    if (s.r.status === 404){ at(); toast('Bu kayıt zaten silinmiş'); return; }
+    toast(s.j.hata || ('Silinemedi (hata ' + s.r.status + ').')); mnListe();
+  } catch (e) { toast(netErr(e)); mnListe(); }
+}

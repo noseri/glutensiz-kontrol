@@ -102,12 +102,12 @@ function venueCard(v, by){
   const map = mapUrl(v);
   const src = '<span class="vn-src">' + v.k.map(k => '<span class="src" title="' + VSRC[k][1] + ' listesinde">' + VSRC[k][0] + '</span>').join('') + '</span>';
   return '<div class="vn"><div class="vn-h"><b>' + esc(v.ad) + '</b>' + (v.sube ? '<span class="vn-s">' + esc(v.sube) + '</span>' : '') + '</div>' +
-    (meta ? '<div class="vn-m">' + meta + '</div>' : '') +
+    (meta ? '<div class="vn-m">' + meta + '</div>' : '') + mnStatus(v) +
     // kısa notlar tek satırda: "Glutensiz tost · Tavuk ızgara · Köfte ızgara"
     ((v.not || []).every(n => n.length <= 40) ? [(v.not || []).map(cumle).join(' · ')].filter(Boolean) : v.not.slice(0, 3).map(cumle))
       .map(n => '<p class="vn-n">' + esc(n) + '</p>').join('') +
     (v.adres ? '<p class="vn-ad">' + esc(v.adres) + '</p>' : '') +
-    '<div class="vn-x">' + tel + (map ? '<a class="vn-b" href="' + esc(map) + '" target="_blank" rel="noopener">' + ICON.pin + 'Yol tarifi</a>' : '') + src + '</div></div>';
+    '<div class="vn-x">' + tel + (map ? '<a class="vn-b" href="' + esc(map) + '" target="_blank" rel="noopener">' + ICON.pin + 'Yol tarifi</a>' : '') + mnBtn(v) + src + '</div></div>';
 }
 // mekânları başlıklara böl: büyük şehirde ilçe, diğer şehirlerde il; "tüm şubeleri" ve ilçesi yazmayanlar sonda
 function venueGroups(list, by){
@@ -119,22 +119,44 @@ function venueGroups(list, by){
       vs.map(v => venueCard(v, by)).join('') + '</div>').join('');
 }
 const IL_SEC = [['İstanbul', 'İstanbul'], ['Ankara', 'Ankara'], ['İzmir', 'İzmir'], ['diger', 'Diğer şehirler'], ['otel', 'Oteller']];
+const ilSec = () => KIS() && MN.rows.length ? [['gittik', 'Gittiklerimiz']].concat(IL_SEC) : IL_SEC;
+// gittiğimiz mekânlar: notu olanlar, en son gidilen önce; listeden çıkmış mekânın notu da kaybolmaz
+function gittiklerimiz(){
+  const by = new Map(venues().filter(v => v.n).map(v => [venueKey(v), v])), out = [];
+  MN.byKey.forEach((rs, k) => {
+    const n = +k.slice(2), v = by.get(k) || {n, ad: rs[0].mekan, il: '', adres: '', k: [], _yok: rs[0].yer || ''};
+    out.push(Object.assign({_son: rs[0].tarih, _dk: rs.some(r => r.tur === 'dokundu')}, v));
+  });
+  return out.sort((a, b) => (b._son > a._son) - (b._son < a._son));
+}
 function ilListe(k){
   const vs = venues();
+  if (k === 'gittik') return gittiklerimiz();
   if (k === 'otel') return vs.filter(v => v.tur === 'otel');
   if (k === 'diger') return vs.filter(v => v.tur !== 'otel' && !BUYUK.includes(v.il));
   return vs.filter(v => v.tur !== 'otel' && v.il === k);
 }
 function venueHome(){
-  const k = IL_SEC.some(x => x[0] === st.il) ? st.il : 'İstanbul';
+  const k = ilSec().some(x => x[0] === st.il) ? st.il : 'İstanbul';
   const list = ilListe(k);
   const ex = D.extras || {};
-  const chips = '<div class="il-row" role="group" aria-label="Şehir">' + IL_SEC.map(([id, n]) => '<button class="il" data-il="' + esc(id) + '" aria-pressed="' + (id === k) + '">' + esc(n) + '<span>' + ilListe(id).length + '</span></button>').join('') + '</div>';
+  const chips = '<div class="il-row" role="group" aria-label="Şehir">' + ilSec().map(([id, n]) => '<button class="il" data-il="' + esc(id) + '" aria-pressed="' + (id === k) + '">' + esc(n) + '<span>' + ilListe(id).length + '</span></button>').join('') + '</div>';
   let h = recentRow() + chips + '<p class="vn-tip">Gitmeden arayın, çölyak olduğunuzu söyleyin; ürünü ve çapraz bulaşmayı her seferinde sorun.</p>';
+  if (k === 'gittik'){
+    const dk = list.filter(v => v._dk), ok = list.filter(v => !v._dk);
+    const grup = (ad, vs) => vs.length ? '<div class="sec" role="heading" aria-level="2"><span>' + ad + '</span><span>' + vs.length + '</span></div><div class="card vn-list">' +
+      vs.map(v => v._yok != null ? venueOrphan(v) : venueCard(v, '')).join('') + '</div>' : '';
+    return h + grup('Bize dokunanlar', dk) + grup('Güvenli bulduklarımız', ok) + venueFoot();
+  }
   h += venueGroups(list, k === 'diger' || k === 'otel' ? 'il' : 'ilce');
   if (k === 'otel' && ex.otel_note) h += '<p class="small">' + esc(cumle(ex.otel_note)) + '</p>';
   if (k === 'Ankara' && (ex.universite || []).length) h += '<details class="fold"><summary>Glutensiz menüsü olan üniversiteler</summary><div class="fbody"><p>' + esc(ex.universite.join(', ')) + '</p><p class="small">Ankara Çölyak Derneği listesinden.</p></div></details>';
   return h + venueFoot();
+}
+// notu olan ama listelerde artık bulunmayan mekân: kayıttaki ad ve yer
+function venueOrphan(v){
+  return '<div class="vn"><div class="vn-h"><b>' + esc(v.ad) + '</b></div><div class="vn-m">' + (v._yok ? '<span>' + esc(v._yok) + '</span>' : '') + '<span>Listelerde artık yok</span></div>' +
+    mnStatus(v) + '<div class="vn-x">' + mnBtn(v) + '</div></div>';
 }
 function venueFoot(){
   const gn = (D.sources || {}).gn;

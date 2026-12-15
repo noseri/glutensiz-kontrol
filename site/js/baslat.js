@@ -83,8 +83,9 @@ document.addEventListener('close', e => {
   setTimeout(() => {  // tarayıcının kendi odak dönüşünden sonra; o zaten bir yere koyduysa dokunulmaz
     const a = document.activeElement, t = sonDokunulan;
     if ((a && a !== document.body) || !t || document.querySelector('dialog[open]')) return;
-    const satir = t.closest && t.closest('.li[data-ln], .us-it[data-us]');
+    const satir = t.closest && t.closest('.li[data-ln], .us-it[data-us]'), mn = !satir && t.closest && t.closest('[data-mn]');
     const hedef = satir ? document.querySelector(satir.dataset.ln ? '.li[data-ln="' + satir.dataset.ln + '"] .tpk' : '.us-it[data-us="' + satir.dataset.us + '"] .tpk')
+      : mn && !document.contains(t) ? document.querySelector('button.vn-b[data-mn="' + (+mn.dataset.mn) + '"]')   // kart yeniden çizildi: aynı mekânın "Gittik" düğmesi
       : (document.contains(t) && t.closest ? t.closest('button, a[href], input, summary') : null);
     if (hedef) hedef.focus({preventScroll: true});
   }, 0);
@@ -177,6 +178,7 @@ out.addEventListener('click', e => {
   if (t.dataset.sonsil){ lsSet(sonKey(), null); route(); return; }
   if (t.dataset.il){ st.il = t.dataset.il; lsSet('gk-il', st.il); route(); return; }   // mekânlar: şehir
   if (t.dataset.mq){ pickDom('mekan'); kaydir(0); return; }                             // ürün aramasından mekânlar sekmesine
+  if (t.dataset.mn){ openMn(+t.dataset.mn); return; }                                    // mekân notu: gittik, güvenliydi / bize dokundu
   if (t.dataset.cat){ adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); kaydir(0); return; }
   if (t.dataset.back){ if (derin() > 0) history.back(); else eveDon(); return; }  // "Tüm kategoriler" / "Aramaya dön"
   if (t.dataset.q){ qi.value = t.dataset.q; qi.dispatchEvent(new Event('input')); return; }

@@ -20,6 +20,8 @@ if 'chd' in d.get('sources', {}):   # üçüncü dernek (bilgi amaçlı) ve mek�
           and sum(v['il'] == 'İstanbul' for v in vs) >= 80 and sum(v['il'] == 'Ankara' for v in vs) >= 30, len(vs))
     check('mekânlar: her birinde ad, il ve kimlik; kimlikler farklı', all(v.get('ad') and v.get('il') and v.get('id') for v in vs)
           and len({v['id'] for v in vs}) == len(vs))
+    check('mekânlar: her birinde kalıcı numara (notlar buna bağlı), hepsi farklı, son verilenden büyük değil',
+          all(isinstance(v.get('n'), int) and v['n'] > 0 for v in vs) and len({v['n'] for v in vs}) == len(vs) and d.get('son_m', 0) >= max(v['n'] for v in vs))
     check('çelişki işaretleri iki yönlü', all(any(l['i'] in L[x].get('x', []) for x in l['x']) for l in L if l.get('x')))
 async def main():
     async with async_playwright() as p:

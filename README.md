@@ -29,9 +29,20 @@ Sekmelerin sonundaki **Mekânlar**: şehir seçilir (İstanbul, Ankara, İzmir, 
 
 Kaynaklar (kartın altındaki kısaltma): **ÇHD** Çölyak Hastaları Derneği (İstanbul mekânları ve belediyelerin glutensiz kafeleri), **ANK** Ankara Çölyak Derneği listesinin mekân ve otel bölümü, **GN** Glutensiz Nokta’nın “Glutensiz Mekanlar” tablosu. Aynı mekân birden çok listede geçiyorsa tek kart olur (aynı ilde aynı telefon, ya da aynı ad ve uyumlu ilçe; bir listenin kendi şubeleri birleşmez). Glutensiz Nokta’nın tablosu sayfa açılırken tarayıcıda yüklendiği için haftalık otomatik çekilmez: `raw/glutensiz_nokta.tsv` elle alınmış kopyadır (sayfanın 6 Ağustos 2025 tarihli hâli); yenilemek için aynı sütunlarla yeniden yazılır. Nerede Glutensiz ve GluGuard kullanıcıların eklediği, yorumlu ticari uygulamalar olduğu için verileri kopyalanmaz, sekmenin altında bağlantı olarak durur. Derleme `scripts/derle/mekan.py` içindedir (il ve ilçe çözümü, semt → ilçe, konum denetimi, birleştirme). Derneklerin notu: gitmeden arayın, çölyak olduğunuzu söyleyin, ürünleri her seferinde sorun.
 
+### Mekân notlarımız (gittik, güvenliydi · bize dokundu)
+
+Şifresi girilmiş telefonda her mekân kartında **Gittik** düğmesi var. Pencerede tarih (bugün) ve isteğe bağlı not (“Ne yediniz?”) yazılır:
+
+- **Güvenliydi:** dokununca hemen kaydedilir, pencere kapanır; yanlışlıkla basıldıysa bildirimdeki **Geri al** kaydı siler.
+- **Bize dokundu:** olası neden (ürünlerdeki gibi: çapraz bulaşma şüphesi · gluten dışı bir şey ağır geldi · aynı gün başka şüpheli bir şey yendi · bilmiyorum) ve “Ne oldu?” notuyla **Kaydet**.
+- Her ziyaret ayrı kayıttır. Kartta önce kırmızı “Bize dokundu” uyarısı (son kayıt, kim, not, neden), sonra yeşil “Güvenliydi” satırı (her kişinin son ziyareti, toplam kaç kez) ikinizde de görünür; satıra dokununca geçmiş açılır, herkes kendi kaydını silebilir.
+- Şehir seçiminin başında **Gittiklerimiz**: not düştüğünüz mekânlar, önce dokunanlar, sonra güvenli bulduklarınız (en son gidilen üstte). Listelerden çıkan bir mekânın notları kaybolmaz: kayıttaki ad ve yerle “Listelerde artık yok” diye kalır.
+- **Kalıcı mekân numarası:** derleme her mekâna bir numara verir (`data.json` içinde `n`, en büyüğü `son_m`); notlar bu numaraya bağlıdır (`m|<numara>`). Mekân yeniden derlendiğinde numara kimliğinden, yoksa il + ad + şube + ilçeden, yoksa aynı ildeki telefon ve ad benzerliğinden bulunur; numaralar hiç yeniden kullanılmaz (`scripts/derle/mekan.py` → `assign_numbers`).
+- Sunucu: `POST /mekan-notu` (`anahtar`, `tur`: `guvenli`|`dokundu`, `tarih`, `notu`, `neden` yalnız dokundu için, `mekan` ve `yer` o anki ad ve yer), `POST /mekan-notu-sil` (`id`, yalnız kendi kaydı); kayıtlar `GET /veri` yanıtında `mekan_notlari`. Tablo `mekan_notlari` (`worker/migrations/0006_mekan.sql`).
+
 ## Kişisel kısım: giriş
 
-Bizim listemiz, tepkiler ve “bize dokundu” kayıtları kişiseldir; yalnızca şifresi girilmiş telefonda görünür. Herkese açık sayfada yalnızca dernek listeleri vardır: kişisel düğmeler, satırlara dokunma ve “Tepkilerimiz” şifresiz telefonda hiç görünmez.
+Bizim listemiz, tepkiler, “bize dokundu” kayıtları ve mekân notları kişiseldir; yalnızca şifresi girilmiş telefonda görünür. Herkese açık sayfada yalnızca dernek listeleri vardır: kişisel düğmeler, satırlara dokunma ve “Tepkilerimiz” şifresiz telefonda hiç görünmez.
 
 - **Giriş:** ana sayfanın en altındaki “Bizim listemiz · giriş” bağlantısı. Şifre bir kez girilir, o telefonda saklanır.
 - **Çıkış:** Bizim listemiz kartının altındaki “çıkış”. Şifre ve kişisel verilerin telefondaki kopyası silinir.
@@ -47,7 +58,7 @@ Derneklerde olmayan ama güvendiğiniz ürünleri uygulamadan ekleyebilirsiniz. 
 - **Yeniden kontrol:** elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar, Bizim listemiz kartının başında da kaç ürünün zamanı geldiği yazar. Paketi okuyup **Kontrol ettim**’e dokununca kimin, ne zaman kontrol ettiği kaydedilir (bu kayıt da değiştirilemez); düzeltilen üründe eski hâline yapılan kontrol de sayılır.
 - **Değiştirilemez kayıt:** satırlar silinmez. “Listeden çıkar” ürünü listeden kaldırır ama kaydı “Geçmiş” bölümünde, kimin ne zaman çıkardığıyla birlikte saklar. Veritabanındaki tetikleyiciler eklenme ve çıkarma kaydının sonradan düzenlenmesini engeller (`worker/schema.sql`).
 - **Nerede:** Cloudflare Workers + D1 (ücretsiz katman), kodu `worker/`. Okuma da yazma da şifre ister.
-- **Yedek:** haftalık kontrol kişisel kısmın tamamını (Bizim listemiz, tepkiler, dokunma kayıtları) **şifreleyerek** `yedek/kisisel.enc` dosyasına yazar; değişiklik yoksa dokunmaz. Dosya herkese açık depoda durur ama şifresiz okunamaz (scrypt + AES-256-GCM). Şifre mayildiz’in şifresidir (GitHub’daki `ANAHTAR_1`); şifre değişirse eski yedekleri açmak için eski şifre gerekir. Açmak için: `YEDEK_SIFRE='…' python3 scripts/yedek.py ac yedek/kisisel.enc > kisisel.json`
+- **Yedek:** haftalık kontrol kişisel kısmın tamamını (Bizim listemiz, tepkiler, dokunma kayıtları, mekân notları) **şifreleyerek** `yedek/kisisel.enc` dosyasına yazar; değişiklik yoksa dokunmaz. Dosya herkese açık depoda durur ama şifresiz okunamaz (scrypt + AES-256-GCM). Şifre mayildiz’in şifresidir (GitHub’daki `ANAHTAR_1`); şifre değişirse eski yedekleri açmak için eski şifre gerekir. Açmak için: `YEDEK_SIFRE='…' python3 scripts/yedek.py ac yedek/kisisel.enc > kisisel.json`
 
 ## Tepkiler (beğendim, beğenmedim, favori, bize dokundu)
 
@@ -106,9 +117,9 @@ Elle çalıştırmak için: **Actions → Haftalık liste kontrolü → Run work
 
 Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler**); bir test bile kalırsa yayın yapılmaz, canlı sürüm olduğu gibi kalır. Haftalık güncelleme de bu kapıdan geçer.
 
-- **Sunucu:** şifre ve gizlilik, ekleme/düzeltme/çıkarma, tepkiler, dokunma kayıtları, hatalı istekler.
-- **İki telefon:** mayildiz ve heyybenbus aynı anda; giriş/çıkış, Bizim listemiz, tepkiler, dokunma günlüğü, çevrimdışı açılış, gezinti (geri hareketi, uzun aradan sonra ana sayfa), görünüm (cam kontroller, opak içerik, yüksek kontrast, açık ve koyu tema), erişilebilirlik.
-- **Kalıcı numara ve yedek:** yazımı değişen satırın numarasını koruması; şifreli yedeğin doğru açılması.
+- **Sunucu:** şifre ve gizlilik, ekleme/düzeltme/çıkarma, tepkiler, dokunma kayıtları, mekân notları, hatalı istekler.
+- **İki telefon:** mayildiz ve heyybenbus aynı anda; giriş/çıkış, Bizim listemiz, tepkiler, dokunma günlüğü, mekân notları (güvenliydi ve geri al, bize dokundu, Gittiklerimiz, kendi kaydını silme), çevrimdışı açılış, gezinti (geri hareketi, uzun aradan sonra ana sayfa), görünüm (cam kontroller, opak içerik, yüksek kontrast, açık ve koyu tema), erişilebilirlik.
+- **Kalıcı numara ve yedek:** yazımı değişen satırın ve yeniden derlenen mekânın numarasını koruması; şifreli yedeğin doğru açılması.
 - **Üçüncü liste ve mekânlar:** Google Sites sayfasının sade HTML’e çevrilmesi, satır türleri (uyarı, koşullu, not), sayfa yapısı (firma blokları, numaralı firma listeleri, satır sonundaki marka, “X üretimi Y”, ürün adından kategori), mekân alanları, mekânların tek listede birleşmesi (il/ilçe, aynı mekânın birleşmesi, şubelerin ayrı kalması, yanlış konumun atılması), iki listenin sonucunun değişmemesi, çelişki kuralı, haftalık güncellemenin bu listeyle davranışı (`test_chd_derle`); arayüzde bilgi satırları, gri bilgi kartı, çelişki kartı, ilaç barkodu, Mekânlar sekmesi (şehir seçimi, ilçe başlıkları, arama, yol tarifi bağlantısı) ve erişilebilirlik (`test_chd`). Test verisindeki örnek ÇHD satırları `tests/veri/chd_ekle.py` ile eklenir.
 - Arayüz testleri sabit bir test verisiyle (`tests/veri/data.json`) çalışır, haftalık liste değişse de bozulmaz; gerçek liste ayrıca kısa bir duman testinden geçer.
 

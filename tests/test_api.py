@@ -114,4 +114,31 @@ check('CORS ön kontrol (izinli köken)', s == 204 and h.get('Access-Control-All
 s, j, h, _ = api('OPTIONS', '/veri', origin='https://kotu.example'); check('CORS ön kontrol (izinsiz köken)', 'Access-Control-Allow-Origin' not in h, h)
 s, j, h, _ = api('GET', '/veri', key=A, origin=KOKEN); check('veri: CORS ve önbelleğe alınmaz', h.get('Access-Control-Allow-Origin') == KOKEN and h.get('Cache-Control') == 'no-store', h)
 s, j, h, _ = api('GET', '/yok', key=A); check('bilinmeyen adres → 404', s == 404, (s, j))
+
+# --- mekân notları: "gittik, güvenliydi" ve "bize dokundu" (her ziyaret ayrı kayıt)
+M = {'anahtar': 'm|12', 'mekan': 'Mr.Dumpling', 'yer': 'Ataşehir, İstanbul'}
+s, j, h, _ = api('GET', '/veri', key=A); check('veride mekân notları (boş)', s == 200 and j.get('mekan_notlari') == [], j.get('mekan_notlari'))
+s, j, h, _ = api('POST', '/mekan-notu', dict(M, tur='guvenli', notu='Glutensiz mantı yedik', neden='bulasma'), A)
+m1 = (j or {}).get('not') or {}
+check('güvenli ziyaret → 201; tarih bugün, kim sunucudan, güvenli ziyarette neden yok', s == 201 and m1.get('tur') == 'guvenli' and m1.get('kisi') == 'mayildiz'
+      and m1.get('tarih') == bugun.isoformat() and m1.get('neden') is None and m1.get('notu') == 'Glutensiz mantı yedik' and m1.get('yer') == 'Ataşehir, İstanbul', (s, j))
+s, j, h, _ = api('POST', '/mekan-notu', dict(M, tur='dokundu', neden='bulasma', notu='akşam karın ağrısı', tarih=(bugun - timedelta(days=3)).isoformat()), H)
+m2 = (j or {}).get('not') or {}
+check('bize dokundu → 201; neden, not ve geçmiş tarih', s == 201 and m2.get('tur') == 'dokundu' and m2.get('neden') == 'bulasma' and m2.get('kisi') == 'heyybenbus'
+      and m2.get('tarih') == (bugun - timedelta(days=3)).isoformat(), (s, j))
+for ad, body, code in [('anahtar yok', dict(M, anahtar='', tur='guvenli'), 400), ('ürün anahtarı mekân değil', dict(M, anahtar='u|5', tur='guvenli'), 400),
+                       ('tür yok', dict(M), 400), ('tür yanlış', dict(M, tur='begen'), 400), ('ad yok', dict(M, mekan='', tur='guvenli'), 400),
+                       ('ileri tarih', dict(M, tur='guvenli', tarih=(bugun + timedelta(days=2)).isoformat()), 400),
+                       ('tarih okunamıyor', dict(M, tur='guvenli', tarih='2026-02-30'), 400), ('neden yanlış', dict(M, tur='dokundu', neden='x'), 400),
+                       ('not uzun', dict(M, tur='guvenli', notu='x' * 201), 400), ('ad uzun', dict(M, tur='guvenli', mekan='x' * 121), 400)]:
+    s, j, h, _ = api('POST', '/mekan-notu', body, A); check('mekân notu: ' + ad + ' → ' + str(code), s == code, (s, j))
+s, j, h, _ = api('POST', '/mekan-notu', dict(M, tur='guvenli')); check('şifresiz mekân notu → 401', s == 401, (s, j))
+s, j, h, _ = api('GET', '/veri', key=H)
+check('veride mekân notları yeniden eskiye, iki kişinin kaydı', [x['id'] for x in j['mekan_notlari']] == [m1['id'], m2['id']], j['mekan_notlari'])
+s, j, h, _ = api('POST', '/mekan-notu-sil', {'id': m2['id']}, A); check('başkasının mekân notunu silme → 403', s == 403, (s, j))
+s, j, h, _ = api('POST', '/mekan-notu-sil', {'id': 999}, A); check('olmayan mekân notu → 404', s == 404, (s, j))
+s, j, h, _ = api('POST', '/mekan-notu-sil', {'id': 'x'}, A); check('geçersiz id → 400', s == 400, (s, j))
+s, j, h, _ = api('POST', '/mekan-notu-sil', {'id': m1['id']}, A); check('kendi mekân notunu silme → 200', s == 200 and j['silindi'] == m1['id'], (s, j))
+s, j, h, _ = api('GET', '/veri', key=A); check('silinen not yok, diğeri duruyor', [x['id'] for x in j['mekan_notlari']] == [m2['id']], j['mekan_notlari'])
+s, j, h, _ = api('POST', '/mekan-notu-sil', {'id': m2['id']}, H); check('ikinci kişi kendi notunu siler', s == 200, (s, j))
 bitir()

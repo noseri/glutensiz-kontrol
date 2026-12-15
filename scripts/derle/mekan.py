@@ -395,3 +395,40 @@ def build_venues(extras, gn_rows=None):
             v.pop('tam')
     out.sort(key=lambda v: (v['il'] != 'İstanbul', norm(v['il']), norm(v.get('ilce', 'zzz')), norm(v['ad'])))
     return out
+
+
+# ------------------------------------------------------------------ kalıcı numara
+def assign_numbers(vs, prev):
+    """Kalıcı mekân numarası 'n' (notlar 'm|<n>' anahtarıyla bu numaraya bağlanır). Önceki derlemedeki aynı mekânın
+    numarası korunur: aynı kimlik; olmazsa aynı il, ad, şube ve ilçe; olmazsa aynı ilde aynı telefon ve ortak ad.
+    Kalanlara yeni numara verilir; numaralar hiçbir zaman yeniden kullanılmaz (son_m)."""
+    old = [p for p in ((prev or {}).get('extras') or {}).get('mekanlar', []) if isinstance(p.get('n'), int)]
+    son = max([int((prev or {}).get('son_m') or 0)] + [p['n'] for p in old])
+    used = set()
+    key = lambda v: (v.get('il'), norm(v.get('ad')), norm(v.get('sube', '')), v.get('ilce', ''))
+    by_id, by_key, by_tel = {}, {}, {}
+    for p in old:
+        by_id.setdefault(p.get('id'), p)
+        by_key.setdefault(key(p), p)
+        for t in p.get('tel', []):
+            by_tel.setdefault((p.get('il'), t[1]), []).append(p)
+
+    def take(v, p):
+        if p is not None and p['n'] not in used:
+            v['n'] = p['n']
+            used.add(p['n'])
+            return True
+        return False
+    rest = [v for v in vs if not take(v, by_id.get(v['id']))]
+    rest = [v for v in rest if not take(v, by_key.get(key(v)))]
+    later = []
+    for v in rest:
+        bv = set(_base(v).split())
+        c = next((p for t in v.get('tel', []) for p in by_tel.get((v['il'], t[1]), [])
+                  if p['n'] not in used and bv & set(_base(p).split())), None)
+        if not take(v, c):
+            later.append(v)
+    for v in later:
+        son += 1
+        v['n'] = son
+    return son

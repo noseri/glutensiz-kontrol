@@ -109,7 +109,7 @@ GN = [
      'hedef': 'Karakeçili Mahallesi, Alaybey Sk. No:88, 19030 Çorum Merkez/Çorum'},
 ]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'scripts'))
-from derle.mekan import GN_SOURCE, build_venues   # noqa: E402
+from derle.mekan import GN_SOURCE, assign_numbers, build_venues   # noqa: E402
 ex = d['extras']
 ANK = os.path.join(os.path.dirname(YOL), 'ank_mekan.json')   # Ankara listesinin mekân ve otel bölümü (dondurulmuş kopya)
 if 'mekan' in ex:
@@ -118,6 +118,7 @@ if 'mekan' in ex:
 else:
     ex.update(json.load(open(ANK, encoding='utf-8')))
 ex['mekanlar'] = build_venues(ex, GN)
+d['son_m'] = assign_numbers(ex['mekanlar'], None)   # kalıcı mekân numarası: notlar 'm|<numara>' anahtarıyla bağlı
 for k in ('chd_mekan', 'chd_kafe', 'mekan', 'otel'):
     ex.pop(k, None)
 d['sources']['gn'] = GN_SOURCE

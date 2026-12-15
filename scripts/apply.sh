@@ -68,7 +68,7 @@ if { [ "$action" = "checked_only" ] || [ "$action" = "publish" ]; } && [ "$missi
   done
 fi
 
-# kişisel kısmın (Bizim listemiz, tepkiler, dokunma kayıtları) haftalık şifreli yedeği; site dışında durur
+# kişisel kısmın (Bizim listemiz, tepkiler, dokunma kayıtları, mekân notları) haftalık şifreli yedeği; site dışında durur
 if [ -n "${BIZIM_API:-}" ] && [ -n "${YEDEK_SIFRE:-}" ]; then
   if python3 -I scripts/yedek.py al "$BIZIM_API" yedek/kisisel.enc; then
     if [ -n "$(git status --porcelain -- yedek/kisisel.enc)" ]; then

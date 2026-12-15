@@ -71,6 +71,7 @@ calistir test_ux.py sunucu tohum
 calistir test_kat.py sunucu tohum
 calistir test_duzelt.py sunucu tohum
 calistir test_tepki.py sunucu tohum
+calistir test_mekan_not.py sunucu
 calistir test_kontrol.py sunucu tohum
 calistir test_gezinti.py sunucu tohum
 calistir test_gorunum.py

@@ -12,8 +12,11 @@
  *   POST /tepki  → kendi tepkini kaydet ya da kaldır {anahtar, tepki, favori, neden?, alan, marka, urun}
  *   POST /dokunma     → "bize dokundu" kaydı ekle {anahtar, tarih, neden?, notu?, parti?, alan, marka, urun}
  *   POST /dokunma-sil → kendi dokunma kaydını sil {id}
+ *   POST /mekan-notu     → mekân notu ekle {anahtar, tur: 'guvenli'|'dokundu', tarih?, neden?, notu?, mekan, yer?}
+ *   POST /mekan-notu-sil → kendi mekân notunu sil {id}
  *   Ürün anahtarı: 'u|<numara>' dernek satırı (haftalık derlemenin verdiği kalıcı numara) ya da
  *   'b|<ilk kaydın id'si>' Bizim listemiz ürünü (düzeltmelerde değişmez).
+ *   Mekân anahtarı: 'm|<numara>' (haftalık derlemenin verdiği kalıcı mekân numarası).
  *
  * Kimin eklediğini ya da çıkardığını şifre belirler (KISILER: gizli değerin adı → görünen ad),
  * zamanı sunucunun saati belirler. Uygulamadan gelen bir ad ya da tarih hiç kullanılmaz.
@@ -23,12 +26,13 @@
 
 const ALANLAR = new Set(['gida', 'ilac', 'kozmetik', 'takviye']);
 const DAYANAKLAR = new Set(['paket', 'uretici', 'analiz', 'deneyim', 'diger']);
-const SINIR = { marka: 60, urun: 120, kategori: 60, notu: 280, tmarka: 80, turun: 300, neden: 140, dnotu: 200, parti: 80 };
-const ETIKET = { marka: 'Marka', urun: 'Ürün adı', kategori: 'Kategori', notu: 'Not', tmarka: 'Marka', turun: 'Ürün adı', neden: 'Neden', dnotu: 'Not', parti: 'Paket bilgisi' };
+const SINIR = { marka: 60, urun: 120, kategori: 60, notu: 280, tmarka: 80, turun: 300, neden: 140, dnotu: 200, parti: 80, mekan: 120, yer: 80 };
+const ETIKET = { marka: 'Marka', urun: 'Ürün adı', kategori: 'Kategori', notu: 'Not', tmarka: 'Marka', turun: 'Ürün adı', neden: 'Neden', dnotu: 'Not', parti: 'Paket bilgisi', mekan: 'Mekân adı', yer: 'Yer' };
 const DNEDEN = new Set(['bulasma', 'agir', 'baska', 'bilinmiyor']);  // dokunmanın olası nedeni
 const TSUTUN = 'anahtar, kisi, tepki, favori, neden, alan, marka, urun, zaman';
 const DSUTUN = 'id, anahtar, kisi, tarih, neden, notu, parti, alan, marka, urun, zaman';
 const KSUTUN = 'id, urun, kisi, zaman';
+const MSUTUN = 'id, anahtar, kisi, tur, tarih, neden, notu, mekan, yer, zaman';
 const SUTUNLAR = 'id, alan, marka, urun, kategori, dayanak, notu, ekleyen, eklendi, cikaran, cikarildi, onceki';
 const enc = new TextEncoder();
 
@@ -147,15 +151,17 @@ async function govde(req) {
 
 // ---- işlemler
 async function veri(env) {
-  const [u, t, d, k] = await env.DB.batch([
+  const [u, t, d, k, m] = await env.DB.batch([
     env.DB.prepare(`SELECT ${SUTUNLAR} FROM urunler ORDER BY id DESC`),
     env.DB.prepare(`SELECT ${TSUTUN} FROM tepkiler ORDER BY zaman DESC`),
     env.DB.prepare(`SELECT ${DSUTUN} FROM dokunmalar ORDER BY tarih DESC, id DESC`),
     env.DB.prepare(`SELECT ${KSUTUN} FROM kontroller ORDER BY id DESC`),
+    env.DB.prepare(`SELECT ${MSUTUN} FROM mekan_notlari ORDER BY tarih DESC, id DESC`),
   ]);
   const urunler = [], cikarilanlar = [];
   for (const r of u.results) (r.cikarildi ? cikarilanlar : urunler).push(r);
-  return { zaman: new Date().toISOString(), urunler, cikarilanlar, tepkiler: t.results, dokunmalar: d.results, kontroller: k.results };
+  return { zaman: new Date().toISOString(), urunler, cikarilanlar, tepkiler: t.results, dokunmalar: d.results, kontroller: k.results,
+    mekan_notlari: m.results };
 }
 
 // ürün alanlarını denetle ve sadeleştir (ekleme ve düzeltmede ortak)
@@ -286,14 +292,20 @@ async function tepkiVer(req, env, ad) {
 // Türkiye saatiyle bugünün tarihi (YYYY-AA-GG)
 const bugun = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 
-async function dokunmaEkle(req, env, ad) {
-  const g = await govde(req);
-  const u = urunBilgisi(g);
-  const tarih = String(g.tarih || bugun());
+// olayın günü: verilmezse bugün; ileri ya da okunamayan tarih kabul edilmez
+function tarihOku(deger) {
+  const tarih = String(deger || bugun());
   if (!/^\d{4}-\d{2}-\d{2}$/.test(tarih) || isNaN(Date.parse(tarih + 'T00:00:00Z')) || new Date(tarih + 'T00:00:00Z').toISOString().slice(0, 10) !== tarih)
     throw new Hata(400, 'Tarih okunamadı.');
   if (tarih > bugun()) throw new Hata(400, 'İleri bir tarih seçilemez.');
   if (tarih < '2000-01-01') throw new Hata(400, 'Tarih çok eski.');
+  return tarih;
+}
+
+async function dokunmaEkle(req, env, ad) {
+  const g = await govde(req);
+  const u = urunBilgisi(g);
+  const tarih = tarihOku(g.tarih);
   const notu = temizle(g.notu, 'dnotu', false), parti = temizle(g.parti, 'parti', false);
   const neden = g.neden == null || g.neden === '' ? null : String(g.neden);
   if (neden !== null && !DNEDEN.has(neden)) throw new Hata(400, 'Geçersiz neden.');
@@ -311,6 +323,36 @@ async function dokunmaSil(req, env, ad) {
   const r = await env.DB.prepare('DELETE FROM dokunmalar WHERE id = ? AND kisi = ? RETURNING id').bind(id, ad).first();
   if (!r) {
     const var_ = await env.DB.prepare('SELECT kisi FROM dokunmalar WHERE id = ?').bind(id).first();
+    throw var_ ? new Hata(403, 'Yalnızca kendi kaydınızı silebilirsiniz.') : new Hata(404, 'Bu kayıt bulunamadı.');
+  }
+  return { silindi: id };
+}
+
+// ---- mekân notları: "gittik, güvenliydi" ve "bize dokundu" (her ziyaret ayrı kayıt; kişi yalnız kendi kaydını siler)
+async function mekanNotu(req, env, ad) {
+  const g = await govde(req);
+  const anahtar = String(g.anahtar || '').trim();
+  if (!/^m\|[1-9][0-9]{0,8}$/.test(anahtar)) throw new Hata(400, 'Hangi mekân olduğu belirtilmemiş.');
+  const tur = String(g.tur || '');
+  if (tur !== 'guvenli' && tur !== 'dokundu') throw new Hata(400, 'Gittiniz mi, dokundu mu: seçin.');
+  const tarih = tarihOku(g.tarih);
+  const mekan = temizle(g.mekan, 'mekan', true), yer = temizle(g.yer, 'yer', false), notu = temizle(g.notu, 'dnotu', false);
+  let neden = tur === 'dokundu' && g.neden != null && g.neden !== '' ? String(g.neden) : null;   // güvenli ziyarette neden olmaz
+  if (neden !== null && !DNEDEN.has(neden)) throw new Hata(400, 'Geçersiz neden.');
+  const r = await env.DB.prepare(
+    `INSERT INTO mekan_notlari (anahtar, kisi, tur, tarih, neden, notu, mekan, yer, zaman)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING ${MSUTUN}`
+  ).bind(anahtar, ad, tur, tarih, neden, notu, mekan, yer, new Date().toISOString()).first();
+  return { not: r };
+}
+
+async function mekanNotuSil(req, env, ad) {
+  const g = await govde(req);
+  const id = Number(g.id);
+  if (!Number.isInteger(id) || id < 1) throw new Hata(400, 'Hangi kayıt olduğu belirtilmemiş.');
+  const r = await env.DB.prepare('DELETE FROM mekan_notlari WHERE id = ? AND kisi = ? RETURNING id').bind(id, ad).first();
+  if (!r) {
+    const var_ = await env.DB.prepare('SELECT kisi FROM mekan_notlari WHERE id = ?').bind(id).first();
     throw var_ ? new Hata(403, 'Yalnızca kendi kaydınızı silebilirsiniz.') : new Hata(404, 'Bu kayıt bulunamadı.');
   }
   return { silindi: id };
@@ -334,7 +376,8 @@ export default {
     try {
       if (req.method === 'GET' && yol === '/') return yanit({ ad: 'Glutensiz Kontrol · Bizim listemiz', durum: 'çalışıyor' }, 200, cors);
       const islem = req.method + ' ' + yol;
-      if (!['GET /ben', 'GET /veri', 'POST /ekle', 'POST /cikar', 'POST /duzelt', 'POST /kontrol', 'POST /tepki', 'POST /dokunma', 'POST /dokunma-sil'].includes(islem))
+      if (!['GET /ben', 'GET /veri', 'POST /ekle', 'POST /cikar', 'POST /duzelt', 'POST /kontrol', 'POST /tepki', 'POST /dokunma', 'POST /dokunma-sil',
+        'POST /mekan-notu', 'POST /mekan-notu-sil'].includes(islem))
         throw new Hata(404, 'Böyle bir adres yok.');
       const ad = await kim(req, env);
       if (!ad) {
@@ -349,6 +392,8 @@ export default {
       if (islem === 'POST /tepki') return yanit(await tepkiVer(req, env, ad), 200, cors);
       if (islem === 'POST /dokunma') return yanit(await dokunmaEkle(req, env, ad), 201, cors);
       if (islem === 'POST /dokunma-sil') return yanit(await dokunmaSil(req, env, ad), 200, cors);
+      if (islem === 'POST /mekan-notu') return yanit(await mekanNotu(req, env, ad), 201, cors);
+      if (islem === 'POST /mekan-notu-sil') return yanit(await mekanNotuSil(req, env, ad), 200, cors);
       return yanit({ urun: await cikar(req, env, ad) }, 200, cors);
     } catch (e) {
       if (e instanceof Hata) return yanit({ hata: e.message, ...(e.ek || {}) }, e.durum, cors);

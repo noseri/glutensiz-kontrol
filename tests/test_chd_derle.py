@@ -257,6 +257,20 @@ check('mekân: kimlikler farklı, İstanbul başta', len({v['id'] for v in vs}) 
 check('mekân: adres çözümleme', yer_of('Bağlarbaşı Cad. No: 78/B Abidinpaşa/Mamak/ANKARA', 'Ankara') == ('Mamak', 'Abidinpaşa')
       and yer_of('Hacibayram Caddesi 41 Numara, Ulus/Ankara', 'Ankara') == ('Altındağ', 'Ulus')
       and yer_of('Kızılot 262 Manavgat/Antalya', 'Antalya') == ('Manavgat', ''))
+# kalıcı numara: notlar 'm|<numara>' anahtarıyla bağlı; yazım ya da telefon değişse de numara korunur
+from derle.mekan import assign_numbers   # noqa: E402
+son = assign_numbers(vs, None)
+check('mekân numarası: 1’den başlar, her mekânın ayrı numarası', sorted(v['n'] for v in vs) == list(range(1, len(vs) + 1)) and son == len(vs))
+prev = {'extras': {'mekanlar': copy.deepcopy(vs)}, 'son_m': son}
+vs2 = build_venues(ex, gn[1:] + [G('İstanbul', 'Yeni Glutensiz Kafe', '0216 111 22 33')])   # Mr.Dumpling'in GN eşi çıktı, yeni mekân geldi
+for v in vs2:
+    if v['ad'] == 'Guru Cafe Moda':
+        v['id'] = 'mdegisti'; v['tel'] = [['0216 999 99 99', '02169999999']]   # kimlik ve telefon değişti, ad ve ilçe aynı
+son2 = assign_numbers(vs2, prev)
+n1, n2 = {v['ad']: v['n'] for v in vs}, {v['ad']: v['n'] for v in vs2}
+check('mekân numarası: kimlik değişse de ad, şube ve ilçe aynıysa korunur', n2['Guru Cafe Moda'] == n1['Guru Cafe Moda'] and n2['Mr.Dumpling'] == n1['Mr.Dumpling'])
+check('mekân numarası: yeni mekâna yeni numara, eski numaralar yeniden kullanılmaz', n2['Yeni Glutensiz Kafe'] == son + 1 and son2 == son + 1
+      and len(set(n2.values())) == len(n2))
 check('mekân: telefon tek biçimde', tel_yaz('0555169 06 76', '05551690676') == '0555 169 06 76' and tel_yaz('444 1 254', '4441254') == '444 1 254')
 
 print(f'\n{ok} geçti, {bad} kaldı'); sys.exit(1 if bad else 0)

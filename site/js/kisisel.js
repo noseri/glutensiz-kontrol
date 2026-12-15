@@ -48,7 +48,7 @@ const usSig = () => US.urunler.map(x => x.id).join(',') + '/' + US.cikarilanlar.
 async function loadUs(draw){
   if (!KIS() || usBusy) return;
   usBusy = true; usLast = Date.now();
-  const before = usSig() + '#' + tpSig();
+  const before = usSig() + '#' + tpSig() + '#' + mnSig();
   try {
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 7000);
@@ -59,12 +59,13 @@ async function loadUs(draw){
     const j = await r.json();
     if (!setUs(j, 'canli')) throw new Error('biçim');
     setTp(j.tepkiler, j.dokunmalar);
-    saveUs(); saveTp();
+    if (Array.isArray(j.mekan_notlari)) setMn(j.mekan_notlari);   // eski sunucu bu alanı göndermez: eldeki kalır
+    saveUs(); saveTp(); saveMn();
   } catch (e) {
     US.hata = true;
   }
   usBusy = false;
-  if (draw && D && usSig() + '#' + tpSig() !== before) rerender();
+  if (draw && D && usSig() + '#' + tpSig() + '#' + mnSig() !== before) rerender();
 }
 addEventListener('online', () => loadUs(true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - usLast > 30000) loadUs(true); });
@@ -147,13 +148,13 @@ function usCatBlock(c){
 // şifre ve kişisel verilerin bu telefondaki kopyası silinir
 function forgetKey(){
   USKEY = ''; USNAME = '';
-  ['gk-sifre', 'gk-ad', 'gk-tepki', 'gk-bizim'].forEach(k => lsSet(k, null));
-  setUs({urunler: [], cikarilanlar: []}, null); setTp([], []);
+  ['gk-sifre', 'gk-ad', 'gk-tepki', 'gk-bizim', 'gk-mekan'].forEach(k => lsSet(k, null));
+  setUs({urunler: [], cikarilanlar: []}, null); setTp([], []); setMn([]);
   document.documentElement.classList.remove('kis');
 }
 function kilitle(msg){
   forgetKey();
-  [dlg, tpDlg, grDlg].forEach(d => { if (d && d.open) d.close(); });
+  [dlg, tpDlg, grDlg, mnDlg].forEach(d => { if (d && d.open) d.close(); });
   rerender();
   if (msg) toast(msg);
 }

@@ -416,5 +416,12 @@ details.chd-more[open] summary::before{content:"–"}
 .vn-b svg{width:15px;height:15px;flex:none;color:var(--mut)}
 .vn-b:active{background:var(--soft)}
 .vn-src{display:inline-flex;gap:4px;margin-left:auto}
+/* mekân notlarımız: kartta önce uyarı (bize dokundu), sonra güvenliydi; dokununca geçmiş ve silme */
+.vn-st{display:flex;align-items:flex-start;gap:7px;width:100%;min-height:36px;margin:5px 0 0;padding:8px 10px;border:0;border-radius:10px;font:inherit;font-size:13px;line-height:1.4;text-align:left;cursor:pointer;color:var(--ink)}
+.vn-st svg{width:16px;height:16px;flex:none;margin-top:1px}
+.vn-st.ok{background:var(--okbg)}.vn-st.ok svg,.vn-st.ok b{color:var(--ok)}
+.vn-st.dk{background:var(--nobg)}.vn-st.dk svg,.vn-st.dk b{color:var(--no)}
+.mn-l{background:var(--soft)}
+.dkw{color:var(--no);font-weight:700}
 .vn-src .src{margin-top:0}
 @media (prefers-contrast:more){.src.s-chd{border-color:var(--chd)}.cx{outline:1px solid var(--no)}}

@@ -15,7 +15,7 @@ from .markalar import BRAND_NAME, detect_brand
 from .ortak import ALL_FREE_RX, BY_ID, DESC_NOISE, INVENTORY
 from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
 from .chd import parse_chd_ilac, parse_chd_list, parse_chd_venues
-from .mekan import GN_SOURCE, build_venues
+from .mekan import GN_SOURCE, assign_numbers, build_venues
 from .zenginlestir import assign_brand, classify, descriptor, elements, is_generic, strip_urls
 from .esles import brand_display, match_ilac, match_lines, unify_brands
 
@@ -156,6 +156,7 @@ def build(pages, prev=None):
         'changes': [],
     }
     data['son_u'] = assign_uids(out_lines, prev, data['brands'], {c['id']: c['d'] for c in data['cats']})
+    data['son_m'] = assign_numbers(extras['mekanlar'], prev)   # mekân notları bu numaraya bağlı
     data['changes'] = diff_changes(data, prev)
     data['checked'] = data['generated']
     return data, lines
