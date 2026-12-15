@@ -174,7 +174,9 @@ out.addEventListener('click', e => {
   const t = e.target.closest('button,[data-cat]'); if (!t) return;
   if (st.q.trim()) recentSave(st.q);  // sonuçla ilgilenildi: aramayı son aramalara ekle
   if (usClick(t)) return;
-  if (t.dataset.sonsil){ lsSet('gk-son', null); route(); return; }
+  if (t.dataset.sonsil){ lsSet(sonKey(), null); route(); return; }
+  if (t.dataset.il){ st.il = t.dataset.il; lsSet('gk-il', st.il); route(); return; }   // mekânlar: şehir
+  if (t.dataset.mq){ pickDom('mekan'); kaydir(0); return; }                             // ürün aramasından mekânlar sekmesine
   if (t.dataset.cat){ adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); kaydir(0); return; }
   if (t.dataset.back){ if (derin() > 0) history.back(); else eveDon(); return; }  // "Tüm kategoriler" / "Aramaya dön"
   if (t.dataset.q){ qi.value = t.dataset.q; qi.dispatchEvent(new Event('input')); return; }

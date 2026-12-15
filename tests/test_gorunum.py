@@ -42,7 +42,7 @@ async def main():
             pg = await telefon(b, scheme=sema)
             # ---- yüzen kontroller cam
             check(f'{ad}: arama kutusu buzlu cam', await pg.evaluate(CAM, '.search') and await pg.evaluate(OPAK, '.search') < 1)
-            check(f'{ad}: dört sekme tek cam kapsülde', await pg.evaluate(CAM, '#tabs') and await pg.locator('#tabs .tab').count() == 4 and
+            check(f'{ad}: beş sekme (Mekânlar dahil) tek cam kapsülde', await pg.evaluate(CAM, '#tabs') and await pg.locator('#tabs .tab').count() == 5 and
                   float((await pg.evaluate("getComputedStyle(document.querySelector('#tabs')).borderTopLeftRadius")).replace('px', '')) >= 20)
             check(f'{ad}: sayfa başındayken çubukta kaydırma kenarı yok', await pg.evaluate(KENAR) == '0')
             await ekran(pg, f'gorunum_ana_{sema}')

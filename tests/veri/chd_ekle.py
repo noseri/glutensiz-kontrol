@@ -8,6 +8,7 @@ silinip yeniden eklenir (tekrar çalıştırmak güvenli): python3 tests/veri/ch
 """
 import json
 import os
+import sys
 
 YOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data.json')
 d = json.load(open(YOL, encoding='utf-8'))
@@ -97,6 +98,29 @@ d['extras']['chd_kafe'] = [
       adres='Cumhuriyet, Cumhuriyet Cd. 26/1, 34520 Beylikdüzü/İstanbul', harita='https://share.google/sWnCCMYl4keAo1VNA',
       tel=[['(0212) 873 56 17', '02128735617']]),
 ]
+# Glutensiz Nokta'dan sabit örnekler; dernek mekânlarıyla birlikte tek listeye derlenir (gerçek derlemeyle aynı kod)
+GN = [
+    {'il': 'İstanbul', 'ad': 'Glutensiz Gurme Maltepe', 'tel': '0216 305 83 63', 'enlem': '40.92700', 'boylam': '29.12329', 'hedef': 'glutensiz ada'},
+    {'il': 'İstanbul', 'ad': 'Mr. Dumpling Ataşehir', 'tel': '0216 784 15 91', 'enlem': '40.99352', 'boylam': '29.12184',
+     'hedef': 'Atatürk, Ataşehir Blv. 10-1 A, 34758 Ataşehir/İstanbul'},
+    {'il': 'Ankara', 'ad': 'Flamingo Pastanesi', 'tel': '0312 418 31 85 – 0312 417 57 44', 'enlem': '39.92020', 'boylam': '32.85620', 'hedef': 'flamingo pastane kızılay'},
+    {'il': 'İzmir', 'ad': 'Pizza Locale Alsancak', 'tel': '0232 463 45 60', 'enlem': '38.43248', 'boylam': '27.14272', 'hedef': 'pizza locale'},
+    {'il': 'Çorum', 'ad': 'Pisa Glutensiz Cafe', 'tel': '0553 272 00 34', 'enlem': '38.45194', 'boylam': '27.10683',
+     'hedef': 'Karakeçili Mahallesi, Alaybey Sk. No:88, 19030 Çorum Merkez/Çorum'},
+]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'scripts'))
+from derle.mekan import GN_SOURCE, build_venues   # noqa: E402
+ex = d['extras']
+ANK = os.path.join(os.path.dirname(YOL), 'ank_mekan.json')   # Ankara listesinin mekân ve otel bölümü (dondurulmuş kopya)
+if 'mekan' in ex:
+    with open(ANK, 'w', encoding='utf-8') as f:
+        json.dump({'mekan': ex['mekan'], 'otel': ex['otel']}, f, ensure_ascii=False, indent=0)
+else:
+    ex.update(json.load(open(ANK, encoding='utf-8')))
+ex['mekanlar'] = build_venues(ex, GN)
+for k in ('chd_mekan', 'chd_kafe', 'mekan', 'otel'):
+    ex.pop(k, None)
+d['sources']['gn'] = GN_SOURCE
 d['v'] = 5
 with open(YOL, 'w', encoding='utf-8') as f:
     json.dump(d, f, ensure_ascii=False, separators=(',', ':'))

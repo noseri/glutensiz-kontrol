@@ -162,7 +162,9 @@ if all(k in pages for k in cikti.CHD_KEYS):
           and all(g['st'] == 'chd' for g in b['groups'] if (g['b'], g['c']) not in ga))
     check('İstanbul/Ankara marka adları değişmiyor', all(b['brands'][k] == v for k, v in a['brands'].items()))
     check('kaynaklarda ÇHD bilgi olarak, beş sayfasıyla', b['sources']['chd'].get('bilgi') == 1 and len(b['sources']['chd']['pages']) == 5)
-    check('mekân ve belediye kafeleri derlendi', len(b['extras'].get('chd_mekan', [])) >= 20 and len(b['extras'].get('chd_kafe', [])) >= 10)
+    vs = b['extras'].get('mekanlar', [])
+    check('mekânlar tek listede derlendi (dernekler + Glutensiz Nokta)', len(vs) >= 150 and {'chd', 'ank', 'gn'} <= {k for v in vs for k in v['k']}
+          and 'gn' in b['sources'], len(vs))
     check('her çelişki iki yönlü', all(any(l['i'] in b['lines'][x].get('x', []) for x in l['x']) for l in b['lines'] if l.get('x')))
     # yeni eklenen kaynak "bu hafta değişenler"e yazılmaz
     ch = cikti.diff_changes(b, a)
@@ -205,4 +207,56 @@ if all(k in pages for k in cikti.CHD_KEYS):
         s2 = calistir()
         check('güncelleme: ÇHD alınamadı → yine "son kontrol" ilerliyor, bilgi olarak raporlanıyor', s2['action'] == 'checked_only' and not s2['missing']
               and set(s2['missing_bilgi']) == set(cikti.CHD_KEYS), s2.get('missing_bilgi'))
+# ---- mekânlar: iki derneğin mekân bölümleri ve Glutensiz Nokta tek listede
+from derle.mekan import build_venues, tel_yaz, yer_of   # noqa: E402
+V = lambda **k: dict({'ad': '', 'yer': '', 'kurum': '', 'sube': '', 'adres': '', 'harita': '', 'tel': [], 'not': [], 'tam': False}, **k)
+kuleli = dict(ad='Kuleli Sosyal Tesisleri', kurum='Bahçelievler Belediyesi', adres='Zafer, Yıldırım Beyazıt Cd. No:28, 34194 Bahçelievler/İstanbul')
+ex = {'chd_mekan': [V(ad='Mr.Dumpling', yer='Ataşehir', sube='Metropol AVM Şubesi', adres='Atatürk, Ataşehir Blv. 10-1 A, 34758 Ataşehir/İstanbul',
+                      harita='https://share.google/x', tel=[['0 216 784 15 91', '02167841591']], **{'not': ['Glutensiz mantı']}),
+                    V(ad='Hafız Mustafa', yer='Çok Şubeli İşletmeler', sube='Tüm Şubeleri', **{'not': ['Sütlü tatlılar']}),
+                    V(yer='Bahçelievler', **kuleli)],
+      'chd_kafe': [V(yer='İstanbul', **kuleli)],
+      'mekan': [{'name': 'FLAMİNGO KIZILAY PASTANESİ-ANKARA', 'details': ['Adres: Selanik Caddesi No: 30/ A Kızılay/ ANKARA', 'Tel: 0 312 418 31 85 – 0312 417 57 44']},
+                {'name': 'SEVGİ FIRINI -ANKARA-Sadece Glutensiz ürün hizmeti vermektedir.', 'details': ['Turgut Özal Mah. Safitürk Bulv. No:5 Batıkent/ANKARA', 'Tel: 05538211513']},
+                {'name': 'DELİ PASTA', 'details': ['1.Alacaatlı Mah.', '3381.Cd No:59/6', 'Çankaya 06810 Ankara', 'Tel: 0312 2363404']},
+                {'name': 'STARBUCKS CAFE', 'details': ['Ankara’da 50 mağazası ile hizmet vermektedir.']}],
+      'otel': [{'name': 'TUI MAGIC LİFE', 'details': ['Kadriye Mah. 5.Sok. No: 9/1 Serik/ANTALYA', 'TEL: 0242 710 05 00']}]}
+G = lambda il, ad, tel, la='', lo='', h='': {'il': il, 'ad': ad, 'tel': tel, 'enlem': la, 'boylam': lo, 'hedef': h}
+gn = [G('İstanbul', 'Mr. Dumpling Ataşehir', '0216 784 15 91', '40.99352', '29.12184', 'Atatürk, Ataşehir Blv. 10-1 A, 34758 Ataşehir/İstanbul'),
+      G('İstanbul', 'Guru Cafe Moda', '0216 519 20 22', '40.98585', '29.02609', 'Caferağa, Dr. Esat Işık Cd. 9/B, 34710 Kadıköy/İstanbul'),
+      G('İstanbul', 'Guru Cafe Kuzguncuk', '0216 519 20 22', '41.03526', '29.03035', 'kuzguncuk'),
+      G('İstanbul', 'Glutensiz Gurme Etiler', '0212 287 29 00', '41.08042', '29.03423', 'glutensiz.com etiler'),
+      G('İstanbul', 'Bi Nevi Deli', '0 212 358 60 32', '41.07959', '29.03313', 'bi nevi deli'),
+      G('Ankara', 'Flamingo Pastanesi', '0312 418 31 85 – 0312 417 57 44', '39.92020', '32.85620', 'flamingo pastane kızılay'),
+      G('Çorum', 'Pisa Glutensiz Cafe', '0553 272 00 34', '38.45194', '27.10683', 'Karakeçili Mahallesi, Alaybey Sk. No:88, 19030 Çorum Merkez/Çorum'),
+      G('Aydın', 'Foodie Patisserie / Kuşadası', '0532 407 48 20')]
+vs = build_venues(ex, gn)
+by = {v['ad']: v for v in vs}
+md = by.get('Mr.Dumpling', {})
+check('mekân: iki listedeki aynı mekân birleşiyor (aynı telefon), konum ve adres korunuyor', md.get('k') == ['chd', 'gn'] and md.get('ilce') == 'Ataşehir'
+      and md.get('ll') == [40.99352, 29.12184] and md.get('harita') == 'https://share.google/x' and md.get('tel') == [['0216 784 15 91', '02167841591']], md)
+check('mekân: aynı listenin şubeleri ortak telefona rağmen ayrı (Guru Cafe Moda / Kuzguncuk)', by['Guru Cafe Moda']['ilce'] == 'Kadıköy'
+      and by['Guru Cafe Kuzguncuk']['ilce'] == 'Üsküdar' and by['Guru Cafe Kuzguncuk'].get('semt') == 'Kuzguncuk')
+check('mekân: ÇHD\'nin iki sayfasındaki aynı belediye tesisi tek kart, belediye kafesi', sum(v['ad'] == 'Kuleli Sosyal Tesisleri' for v in vs) == 1
+      and by['Kuleli Sosyal Tesisleri']['tur'] == 'kafe' and by['Kuleli Sosyal Tesisleri']['ilce'] == 'Bahçelievler')
+check('mekân: "Tüm şubeleri" denen işletme zincir, adresiz', by['Hafız Mustafa']['tur'] == 'zincir' and 'sube' not in by['Hafız Mustafa'])
+fl = by.get('Flamingo Kızılay Pastanesi', {})
+check('mekân: Ankara listesi büyük harften okunur ada, semt ve ilçe (Kızılay → Çankaya), GN ile birleşik', fl.get('k') == ['ank', 'gn']
+      and fl.get('ilce') == 'Çankaya' and fl.get('semt') == 'Kızılay' and len(fl.get('tel', [])) == 2, fl)
+check('mekân: "Sadece glutensiz ürün" → bütün ürünleri glutensiz; ad temiz', by.get('Sevgi Fırını', {}).get('tam') is True and by['Sevgi Fırını']['ilce'] == 'Yenimahalle')
+check('mekân: satırlara bölünmüş adres birleşiyor, ilçesi bulunuyor', by['Deli Pasta']['adres'] == '1.Alacaatlı Mah., 3381.Cd No:59/6, Çankaya 06810 Ankara'
+      and by['Deli Pasta']['ilce'] == 'Çankaya' and by['Deli Pasta']['tel'] == [['0312 236 34 04', '03122363404']])
+check('mekân: şube ya da mağaza sayısı yazan adressiz kayıt zincir (Starbucks)', by['Starbucks Cafe']['tur'] == 'zincir')
+tui = by.get('Tui Magic Life', {})
+check('mekân: otel; Latin ad doğru yazılıyor, il ve ilçe adresten', tui.get('tur') == 'otel' and tui.get('il') == 'Antalya' and tui.get('ilce') == 'Serik', tui)
+check('mekân: başka şehri gösteren konum atılıyor (Pisa, Çorum)', 'll' not in by['Pisa Glutensiz Cafe'] and by['Pisa Glutensiz Cafe']['il'] == 'Çorum')
+check('mekân: adresi yazmayan mekâna yakınındaki mekânın ilçesi (Bi Nevi Deli → Beşiktaş)', by['Bi Nevi Deli'].get('ilce') == 'Beşiktaş'
+      and by['Glutensiz Gurme Etiler'].get('semt') == 'Etiler')
+check('mekân: "Ad / Şube" ayrılıyor', by['Foodie Patisserie'].get('sube') == 'Kuşadası')
+check('mekân: kimlikler farklı, İstanbul başta', len({v['id'] for v in vs}) == len(vs) and vs[0]['il'] == 'İstanbul')
+check('mekân: adres çözümleme', yer_of('Bağlarbaşı Cad. No: 78/B Abidinpaşa/Mamak/ANKARA', 'Ankara') == ('Mamak', 'Abidinpaşa')
+      and yer_of('Hacibayram Caddesi 41 Numara, Ulus/Ankara', 'Ankara') == ('Altındağ', 'Ulus')
+      and yer_of('Kızılot 262 Manavgat/Antalya', 'Antalya') == ('Manavgat', ''))
+check('mekân: telefon tek biçimde', tel_yaz('0555169 06 76', '05551690676') == '0555 169 06 76' and tel_yaz('444 1 254', '4441254') == '444 1 254')
+
 print(f'\n{ok} geçti, {bad} kaldı'); sys.exit(1 if bad else 0)

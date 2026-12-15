@@ -17,7 +17,7 @@ async def main():
             await asyncio.sleep(1.5); await route.continue_()
         await pg.route('**/data.json*', yavas)
         await pg.goto(U, wait_until='domcontentloaded'); await pg.wait_for_timeout(300)
-        check('liste gelmeden sekmeler çizili', await pg.locator('.tab').count() == 4)
+        check('liste gelmeden sekmeler çizili (Mekânlar dahil)', await pg.locator('.tab').count() == 5)
         check('liste gelmeden renk anahtarı çizili (şifresiz: 4 renk)', await pg.locator('details.key .kc:visible').count() == 4)
         y0 = await pg.evaluate("document.querySelector('#q').getBoundingClientRect().top")
         await pg.wait_for_selector('.grid', timeout=10000)
@@ -77,7 +77,7 @@ async def main():
         for w in (390, 375):
             await pg.set_viewport_size({'width': w, 'height': 844}); await pg.wait_for_timeout(150)
             fit = await pg.evaluate("(() => { const t = document.querySelector('#tabs'); return [t.scrollWidth, t.clientWidth]; })()")
-            check(f'{w}px: dört sekme sığıyor', fit[0] <= fit[1], fit)
+            check(f'{w}px: beş sekme sığıyor', fit[0] <= fit[1], fit)
         # yazı tipi yüklendikten sonra ölç; kutunun iç genişliği kenarlık ve iç boşluk düşülerek hesaplanır
         # (input.clientWidth tarayıcı sürümüne göre iç boşluğu içerebiliyor ya da içermiyor)
         fits = await pg.evaluate("""async () => { const i = document.querySelector('#q'), cs = getComputedStyle(i);

@@ -15,6 +15,7 @@ from .markalar import BRAND_NAME, detect_brand
 from .ortak import ALL_FREE_RX, BY_ID, DESC_NOISE, INVENTORY
 from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
 from .chd import parse_chd_ilac, parse_chd_list, parse_chd_venues
+from .mekan import GN_SOURCE, build_venues
 from .zenginlestir import assign_brand, classify, descriptor, elements, is_generic, strip_urls
 from .esles import brand_display, match_ilac, match_lines, unify_brands
 
@@ -134,6 +135,12 @@ def build(pages, prev=None):
     for key, kind in (('chd_kafe', 'kafe'), ('chd_mekan', 'mekan')):
         if key in pages:
             extras[key] = parse_chd_venues(pages[key][0], kind)
+    # mekânlar: iki derneğin mekân bölümleri ve Glutensiz Nokta tek listede (aynı mekân birleşir)
+    extras['mekanlar'] = build_venues(extras)
+    for key in ('chd_kafe', 'chd_mekan', 'mekan', 'otel'):
+        extras.pop(key, None)
+    if any('gn' in v['k'] for v in extras['mekanlar']):
+        srcs['gn'] = GN_SOURCE
     used_brands = {ln['brand'] for ln in lines if ln.get('brand')}
     data = {
         'v': PIPELINE_VERSION,
