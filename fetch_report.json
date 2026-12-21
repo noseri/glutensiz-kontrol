@@ -1,0 +1,82 @@
+{
+ "ist_gida": {
+  "ok": true,
+  "url": "https://colyak.org.tr/wp-json/wp/v2/pages/8644?_fields=id,modified,modified_gmt,slug,link,title,content",
+  "attempt": 1,
+  "seconds": 9.1,
+  "length": 50041,
+  "modified": "2026-09-04T11:57:42"
+ },
+ "ist_ilac": {
+  "ok": true,
+  "url": "https://colyak.org.tr/wp-json/wp/v2/pages/8646?_fields=id,modified,modified_gmt,slug,link,title,content",
+  "attempt": 1,
+  "seconds": 6.4,
+  "length": 15581,
+  "modified": "2025-02-26T05:26:16"
+ },
+ "ist_kozmetik": {
+  "ok": true,
+  "url": "https://colyak.org.tr/wp-json/wp/v2/pages/9136?_fields=id,modified,modified_gmt,slug,link,title,content",
+  "attempt": 1,
+  "seconds": 7.0,
+  "length": 2440,
+  "modified": "2022-10-14T05:44:59"
+ },
+ "ist_takviye": {
+  "ok": true,
+  "url": "https://colyak.org.tr/wp-json/wp/v2/pages/8787?_fields=id,modified,modified_gmt,slug,link,title,content",
+  "attempt": 1,
+  "seconds": 5.3,
+  "length": 4389,
+  "modified": "2026-02-09T14:53:45"
+ },
+ "ank": {
+  "ok": true,
+  "url": "https://www.colyakankara.org.tr/wp-json/wp/v2/pages/2278?_fields=id,modified,modified_gmt,slug,link,title,content",
+  "attempt": 1,
+  "seconds": 1.4,
+  "length": 93839,
+  "modified": "2026-11-28T18:43:28"
+ },
+ "chd_gida": {
+  "ok": true,
+  "url": "https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-yiyecekler",
+  "attempt": 1,
+  "seconds": 1.2,
+  "length": 104847,
+  "modified": "2026-12-22T01:02:04"
+ },
+ "chd_icecek": {
+  "ok": true,
+  "url": "https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-i%C3%A7ecekler",
+  "attempt": 1,
+  "seconds": 0.3,
+  "length": 12031,
+  "modified": "2026-12-22T01:02:07"
+ },
+ "chd_ilac": {
+  "ok": true,
+  "url": "https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-ila%C3%A7lar",
+  "attempt": 1,
+  "seconds": 1.0,
+  "length": 448659,
+  "modified": "2026-12-22T01:02:11"
+ },
+ "chd_kafe": {
+  "ok": true,
+  "url": "https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/belediyelerce-faaliyete-ge%C3%A7en-glutensiz-kafeler",
+  "attempt": 1,
+  "seconds": 0.5,
+  "length": 8195,
+  "modified": "2026-12-22T01:02:14"
+ },
+ "chd_mekan": {
+  "ok": true,
+  "url": "https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/glutensiz-mekanlar",
+  "attempt": 1,
+  "seconds": 0.4,
+  "length": 20101,
+  "modified": "2026-12-22T01:02:18"
+ }
+}
