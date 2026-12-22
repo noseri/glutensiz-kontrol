@@ -54,7 +54,7 @@ async def main():
             check(f'{ad}: bildirim renkli cam', await pg.evaluate(CAM, '#toast'))
             # ---- içerik opak, karar öne çıkar
             check(f'{ad}: karar kartı opak ve bulanıksız (okunurluk)', await pg.evaluate(OPAK, 'article.card') == 1 and not await pg.evaluate(CAM, 'article.card'))
-            sr = await pg.evaluate("getComputedStyle(document.querySelector('article.card.v-ok')).boxShadow")
+            sr = await pg.evaluate("getComputedStyle(document.querySelector('article.card[class*=v-]')).boxShadow")
             check(f'{ad}: kartın solunda kararın renginde şerit', 'inset' in sr and '4px' in sr, sr)
             d, c, m = await pg.evaluate(BOY, 'article.card .verdict .dot'), await pg.evaluate(BOY, 'article.card .chip'), await pg.evaluate(BOY, 'article.card .mk')
             check(f'{ad}: karar simgesi, etiketi ve satır işareti büyük', d == [46, 46] and c[1] == 30 and m == [28, 28], (d, c, m))

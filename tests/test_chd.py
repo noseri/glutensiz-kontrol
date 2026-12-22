@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Üçüncü dernek listesi (Çölyak Hastaları Derneği, ÇHD) ve mekânlar.
 
-ÇHD bilgi amaçlıdır: satırları kartta görünür ama yeşil/sarı kararı değiştirmez. Tek istisna: bu dernek bir ürün için
-açıkça "gluten içerir" diyorsa iki listedeki aynı ürün kırmızı üçgenle işaretlenir, kart "Dernekler çelişiyor" der.
+ÇHD bilgi amaçlıdır: satırları kartta görünür ama yeşil/sarı kararı değiştirmez. Tek istisna gluten uyarısıdır: bu dernek
+iki listedeki bir ürün için "gluten içerir" diyorsa kart "Dernekler çelişiyor" der; markanın başka bir ürünü için diyorsa
+("Kinder Bueno") marka araması yeşil değil "Dikkat: bazı ürünleri glutenli" gösterir.
 Örnek satırlar tests/veri/chd_ekle.py ile test verisine eklenir.
 """
 import asyncio, os, sys
@@ -36,11 +37,11 @@ async def main():
                 t = await pg.evaluate("[...document.querySelectorAll('details.fold')].filter(d => d.querySelector('summary').innerText.includes('serbest')).map(d => d.textContent).join(' ')")
                 check('ÇHD "hepsi serbest" notu Ankara\'nın serbest kategorilerine girmiyor', 'AKİDE' not in t)
 
-                # ---- bilgi: iki listede olan markada ÇHD satırı rengi değiştirmez
+                # ---- marka araması: onaylı ürünlerin yanında gluten uyarısı da varsa kart yeşil olmaz
                 await ara(pg, 'kinder')
                 k = await kart(pg)
-                check('Kinder: karar yine "İki listede de var" (yeşil)', 'v-ok' in k['cls'] and k['baslik'] == 'İki listede de var', k['baslik'])
-                check('Kinder: "Çölyak Hastaları listesinde de var" notu', 'Çölyak Hastaları listesinde de var' in k['metin'])
+                check('Kinder: Bueno ve Joy uyarılı, kart yeşil değil: "Dikkat: bazı ürünleri glutenli"', 'v-dk' in k['cls'] and k['baslik'] == 'Dikkat: bazı ürünleri glutenli', k['baslik'])
+                check('Kinder: iki listede onaylı ürün sayısı yazıyor', 'iki listede onaylı' in k['metin'], k['metin'][:200])
                 chd_rows = pg.locator(KART + ' li.li:has(.src.s-chd):visible')
                 check('Kinder: ÇHD uyarıları görünür, iki listenin satırlarının altında', await chd_rows.count() == 2 and
                       await pg.evaluate("(() => { const li = [...document.querySelectorAll('#out article.card ul.ls > li.li')]; const i = li.findIndex(x => x.querySelector('.s-chd')); return i > 0 && li.slice(i).every(x => x.querySelector('.s-chd')); })()"))
@@ -50,7 +51,7 @@ async def main():
                 check('Kinder: ÇHD bilgi satırı kısaltılmış listede ("1 satır daha")', await more.count() == 1 and '1 satır daha' in await more.locator('summary').inner_text())
                 await more.locator('summary').click(); await pg.wait_for_timeout(150)
                 check('Kinder: açılınca "Kinder Chocolate Maxi" (ÇHD) görünüyor', 'Kinder Chocolate Maxi' in await more.inner_text())
-                check('Kinder: "uyarı içeren satır var"', 'uyarı içeren satır var' in k['metin'])
+                check('Kinder: kırmızı satırları almayın uyarısı', 'Kırmızı işaretli satırlardaki ürünleri almayın' in k['metin'])
 
                 await ara(pg, 'kinder bueno')
                 k = await kart(pg)

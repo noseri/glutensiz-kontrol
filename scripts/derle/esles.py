@@ -7,18 +7,38 @@ from .metin import clean, fuzzkey, norm, tr_lower, tr_title
 from .kategoriler import CAT, CAUTION_RX, GENERIC_WORDS
 from .markalar import BRAND_NAME
 from .ortak import BY_ID, DESC_NOISE, ILAC_BRANDS
-from .zenginlestir import TOKDF, elem_ok, lines_match, strip_urls
+from .sart import baslik_haric
+from .zenginlestir import TOKDF, elem_ok, ilac_adi, lines_match, strip_urls
 
 
 # ------------------------------------------------------- marka birleştirme ----
+def benzer_markalar(lines):
+    """Aynı kategori ailesinde, yalnız bir listede görünen ve yazımı çok benzeyen marka çiftleri: aynı firma mı, elle bakılır.
+
+    Kendiliğinden birleştirilmez: "Tunas" ile "Tuntaş" iki ayrı helva markasıdır, birleşince tek listedeki ürün iki listede
+    görünüyordu. Aynı firmaysa markalar.py'ye takma ad olarak eklenir ("Capy" → Cappy).
+    """
+    fam_src, out = {}, []
+    for ln in lines:
+        b = ln.get('brand')
+        if b and ln['kind'] in ('ok', 'read') and ln['src'] != 'chd':
+            fam = CAT[ln['cat']]['family'] if ln['cat'] in CAT else ln['cat']
+            fam_src.setdefault(fam, {}).setdefault(b, set()).add(ln['src'])
+    for bmap in fam_src.values():
+        for a in (b for b, s in bmap.items() if s == {'ist'}):
+            for b in (b for b, s in bmap.items() if s == {'ank'}):
+                if min(len(a), len(b)) >= 5 and a[0] == b[0] and difflib.SequenceMatcher(None, a, b).ratio() >= 0.86:
+                    out.append((a, b))
+    return out
+
+
 def unify_brands(lines):
-    """İki liste arasında yazım farkı olan aynı markaları birleştir."""
+    """İki liste arasında yalnız çift harf farkı olan aynı markaları birleştir: patisswiss/patiswiss"""
     keys = {}
     for ln in lines:
         if ln.get('brand'):
             keys.setdefault(ln['brand'], set()).add(ln['src'])
     remap = {}
-    # 1) çift harf farkı: patisswiss/patiswiss
     by_fk = {}
     for k in keys:
         by_fk.setdefault(fuzzkey(k), []).append(k)
@@ -28,28 +48,6 @@ def unify_brands(lines):
             for k in ks:
                 if k != target:
                     remap[k] = target
-    # 2) aynı kategori ailesinde, yalnız bir listede görünen ve birbirine çok benzeyen markalar
-    fam_src = {}
-    for ln in lines:
-        b = remap.get(ln.get('brand'), ln.get('brand'))
-        if b and ln['kind'] in ('ok', 'read'):
-            fam = CAT[ln['cat']]['family'] if ln['cat'] in CAT else ln['cat']
-            fam_src.setdefault(fam, {}).setdefault(b, set()).add(ln['src'])
-    for fam, bmap in fam_src.items():
-        ist_only = [b for b, s in bmap.items() if s == {'ist'}]
-        ank_only = [b for b, s in bmap.items() if s == {'ank'}]
-        for a in ist_only:
-            best, score = None, 0
-            for b in ank_only:
-                if len(a) < 5 or len(b) < 5 or a[0] != b[0]:
-                    continue
-                r = difflib.SequenceMatcher(None, a, b).ratio()
-                if r > score:
-                    best, score = b, r
-            if best and score >= 0.86:
-                target = a if a in BRAND_NAME else best
-                other = best if target == a else a
-                remap.setdefault(other, target)
     for ln in lines:
         if ln.get('brand') in remap:
             ln['brand'] = remap[ln['brand']]
@@ -106,6 +104,27 @@ def brand_display(lines):
     return out
 
 # ------------------------------------------------------------- eşleştirme ----
+KAPSAR = re.compile(r'\b(tum|butun|cesitleri|recelleri|urunleri|urunler)\b')
+# başlığı ürünü daraltan marka geneli satır: "BADEM SÜTÜ" altındaki "Alpro" yulaf içeceğini kapsamaz
+KAPSAM = [(re.compile(r'^badem sut'), re.compile(r'\bbadem')), (re.compile(r'^hindistan ?cevizi unu'), re.compile(r'\bunu?\b'))]
+DISLA = [(re.compile(r'garnitursuz olmasi'), re.compile(r'\b(garnitur|fasulyeli|misirli|soslu|acili)'))]
+
+
+def baslik_uygun(m, ln):
+    """Marka geneli m satırının başlığı ln satırındaki ürünü de kapsıyor mu?"""
+    h = norm(m['h'] or '')
+    parts = [norm(p) for p in re.split(r'[,;/]| ve ', ln['text']) if norm(p)] or [ln['n']]
+    if len(parts) > 1 and ln['brand'] and len(parts[0].split()) <= 1:
+        parts = parts[1:]
+    for a, b in KAPSAM:
+        if a.search(h) and not ln['generic'] and not all(b.search(p) for p in parts):
+            return False
+    for a, b in DISLA:
+        if a.search(h) and b.search(ln['n']):
+            return False
+    return not any(re.search(r'\b' + re.escape(x) + r'\w*', ln['n']) for x in baslik_haric(m['h']))
+
+
 # Genel ("marka X") onayın kategori dışına taşabileceği güvenli durumlar: metinde bu ifade geçiyorsa
 ALT_CAT = [(re.compile(p), c) for p, c in [
     (r'\b(fasulye|mercimek|nohut) unu', 'baklagil-unu'), (r'\bsicak cikolata', 'sicak-cikolata'),
@@ -166,14 +185,17 @@ def match_lines(lines):
                     pairs.append(m['id'])
             # 1) diğer listede bu kategoride marka geneli onay
             for m in other:
-                if m['generic'] and (m['cat'] in cov or ln['cat'] in coverage_cats(m) and m['cat'] == ln['cat']):
+                if m['generic'] and (m['cat'] in cov or ln['cat'] in coverage_cats(m) and m['cat'] == ln['cat']) and \
+                        baslik_uygun(m, ln):
                     covered = True
                     pairs.append(m['id'])
             if ln['generic']:
                 # metni diğer listedeki bir ürün satırının içinde birebir geçiyorsa ("Kinder Chocolate")
                 core = ' '.join(w for w in ln['n'].split() if not CAUTION_RX.fullmatch(w))
                 for m in other:
-                    if m['cat'] == ln['cat'] and not m['generic'] and len(core) >= 6 and core in m['n']:
+                    # yalnız marka adı ("Pastavilla") karşıdaki belirli ürünün metninde de geçer: bu, markanın tümü demek değil
+                    if m['cat'] == ln['cat'] and not m['generic'] and len(core) >= 6 and core in m['n'] and \
+                            (product_words(ln) or KAPSAR.search(m['n'])):
                         covered = True
                         pairs.append(m['id'])
                 if covered:
@@ -225,7 +247,7 @@ def match_lines(lines):
 
 
 def match_ilac(lines):
-    """İlaçlar: İstanbul'daki her ilacın ilk kelimesi Ankara metninde geçiyor mu? (ve tersi)"""
+    """İlaçlar: İstanbul'daki her ilacın adı (ilac_adi) Ankara metninde geçiyor mu? (ve tersi)"""
     ist = [ln for ln in lines if ln['domain'] == 'ilac' and ln['src'] == 'ist' and ln['kind'] == 'ok']
     ank = [ln for ln in lines if ln['domain'] == 'ilac' and ln['src'] == 'ank' and ln['kind'] == 'ok']
     ank_text = ' ' + ' '.join(ln['n'] for ln in ank) + ' '
@@ -242,15 +264,16 @@ def match_ilac(lines):
                     m['st'] = 'both'
                     m['pair'].append(ln['id'])
             continue
-        key = ln['brand']
+        key = ' '.join(ilac_adi(ln['n']))
         if key and len(key) >= 3 and (' ' + key + ' ') in ank_text:
             ln['st'] = 'both'
     for m in ank:
         if m['cat'] == 'ilac' and m['st'] != 'both':
             # Ankara satırı uzun bir liste olabilir: içindeki adların İstanbul'da geçme oranı
-            names = [x for x in re.split(r'[,;]', m['text']) if clean(x)]
+            # "12,5 mg" ondalık sayıdır; "Lev-End Oral Çözelti, 100 mg/ml 300 ml"de virgülden sonrası dozdur: liste değil
+            names = [x for x in re.split(r'(?<!\d),|,(?!\d)|;', m['text']) if re.match(r'(?:%\S+\s+)?[a-z]{2}', norm(x))]
             if len(names) <= 1:
-                key = m['brand']
+                key = ' '.join(ilac_adi(m['n']))
                 if key and (' ' + key + ' ') in ist_text:
                     m['st'] = 'both'
             else:

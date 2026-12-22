@@ -165,7 +165,10 @@ if all(k in pages for k in cikti.CHD_KEYS):
     vs = b['extras'].get('mekanlar', [])
     check('mekânlar tek listede derlendi (dernekler + Glutensiz Nokta)', len(vs) >= 150 and {'chd', 'ank', 'gn'} <= {k for v in vs for k in v['k']}
           and 'gn' in b['sources'], len(vs))
-    check('her çelişki iki yönlü', all(any(l['i'] in b['lines'][x].get('x', []) for x in l['x']) for l in b['lines'] if l.get('x')))
+    # ÇHD "gluten içerir" ↔ iki listenin onayı iki yönlüdür; ters çelişki (iki liste hariç tutuyor, ÇHD onaylıyor) yalnız ÇHD satırındadır
+    ters = [l for l in b['lines'] if l.get('x') and l['s'] == 'chd' and l['k'] == 'ok']
+    check('her çelişki iki yönlü (ters çelişki hariç)', all(any(l['i'] in b['lines'][x].get('x', []) for x in l['x']) for l in b['lines'] if l.get('x') and l not in ters))
+    check('ters çelişkinin karşısında İstanbul ya da Ankara satırı var', all(b['lines'][x]['s'] in ('ist', 'ank') for l in ters for x in l['x']))
     # yeni eklenen kaynak "bu hafta değişenler"e yazılmaz
     ch = cikti.diff_changes(b, a)
     check('ilk kez eklenen ÇHD satırları değişiklik sayılmıyor', not ch or not any(x['s'] == 'chd' for x in ch[0]['added']))

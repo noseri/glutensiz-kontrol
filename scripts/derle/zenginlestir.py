@@ -7,13 +7,15 @@ from .metin import compact, norm, stem
 from .kategoriler import CAT, CAT_WORDS, CAUTION_RX, GENERIC_WORDS, WARN_RX
 from .markalar import BRAND_NAME, detect_brand
 from .ortak import ALL_FREE_RX, DESC_NOISE, INVENTORY, NOTE_START
+from .sart import ISARET, SUPHE, ZARARSIZ, baslik_kosulu, etiket_kurali, uyari_satiri
 
 
 # ------------------------------------------------------- zenginleştirme ----
 def classify(ln):
     n = norm(ln['text'])
     ln['n'] = n
-    caution = bool(CAUTION_RX.search(n)) or bool(WARN_RX.search(n))
+    nc = ZARARSIZ.sub(' ', n)
+    caution = bool(CAUTION_RX.search(nc) or WARN_RX.search(nc) or ISARET.search(nc) or (ln.get('src') != 'chd' and SUPHE.search(nc))) or baslik_kosulu(ln['h'])
     ln['caution'] = caution
     if ln['kind'] in ('warn', 'note', 'read', 'info'):
         return
@@ -32,7 +34,26 @@ def classify(ln):
     if NOTE_START.match(n):
         ln['kind'] = 'note'
         return
-    ln['kind'] = 'ok'
+    # "X gluten içerir" düz satırı onay değildir; "ambalaj okumadan almayınız" da onay değil, etiketi oku kuralıdır
+    ln['kind'] = 'warn' if uyari_satiri(ln['text']) else 'read' if etiket_kurali(ln['text']) else 'ok'
+
+
+# ilaç adının ilk sözcüğü tek başına ürünü anlatmıyorsa iki sözcük birlikte ad sayılır: "A-Ferin", "Co-Diovan",
+# "Calcium-Sandoz" (kalsiyum başka ilaçlarda da var), "Dermo-Trosyd" ile "Dermo-Rest"
+ILAC_GENEL = {'calcium', 'kalsiyum', 'dermo', 'gyno', 'vitamin', 'magnesium', 'magnezyum', 'sodyum', 'potasyum', 'serum',
+              'insulin', 'propofol', 'tylol'}
+
+
+def ilac_adi(n):
+    """Sadeleştirilmiş ilaç satırının ad sözcükleri; baştaki oran ve sayılar ad değildir ("%0,9 Sodyum klorür")"""
+    w = n.split()
+    k = 0
+    while k < len(w) - 1 and not re.search(r'[a-z]', w[k]):
+        k += 1
+    z = k + 1
+    while z < len(w) and z - k < 3 and (len(''.join(w[k:z])) < 3 or (z == k + 1 and (len(w[k]) < 3 or w[k] in ILAC_GENEL))):
+        z += 1
+    return w[k:z]
 
 
 def assign_brand(ln):
@@ -44,9 +65,11 @@ def assign_brand(ln):
             ln['brand'] = key or compact(name)
             ln['span'] = None
         else:
+            ad = ilac_adi(ln['n'])
             toks = ln['n'].split()
-            ln['brand'] = toks[0] if toks else None
-            ln['span'] = (0, 1) if toks else None
+            bas = next((k for k in range(len(toks)) if toks[k:k + len(ad)] == ad), 0)
+            ln['brand'] = ''.join(ad) or None
+            ln['span'] = (bas, bas + len(ad)) if ad else None
         return
     if ln['kind'] == 'note':
         ln['brand'], ln['span'] = None, None
@@ -97,6 +120,9 @@ MULTI_FORM = {
     'keciboynuzu': {'un', 'unu', 'oz', 'ozu'},
     'hindistan-cevizi': {'un', 'unu', 'yag', 'yagi'},
     'karabugday': {'un', 'unu'},
+    # un ailesinde tahılın adı ürünü ayırır: "Elisa Gold Mısır Unu" ile "Elisa Gold Karabuğday Unu" aynı ürün değil
+    'un': {'misir', 'pirinc', 'karabugday', 'kestane', 'hindistan', 'cevizi', 'kinoa', 'keciboynuzu', 'patates', 'bulgur', 'irmik'},
+    'misir-unu': {'bulguru', 'irmigi', 'irmik', 'bulgur'},
 }
 
 def desc_tokens(n, cat, brand, strip_cat=True):
@@ -157,6 +183,8 @@ def is_generic(ln, desc):
     if not desc:
         return True
     n = ln['n']
+    if all(INVENTORY.get(t, 0) >= 3 and re.search(r'\bve ' + re.escape(t) + r'\b', n) for t in desc):
+        return True   # "Penguen ve Tat Turşuları": ikinci söz ürün değil, başka bir marka
     if re.search(r'\b(tum|butun|hepsi|tumu)\b', n) and len(desc) <= 2:
         return True
     if re.search(r'\bhepsi serbest|\btumu serbest|\bhepsi glutensiz|\btum cesit(leri)? ve aroma', n):

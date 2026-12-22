@@ -15,7 +15,7 @@ CATS = [
     ('baharat', 'Baharat', 'gida', 'baharat', [r'^baharat']),
     ('bal', 'Bal', 'gida', 'bal', [r'^bal\b']),
     ('balik', 'Balık', 'gida', 'et', [r'^balik']),
-    ('bebek', 'Bebek ve anne ürünleri', 'gida', 'bebek', []),   # yalnızca Çölyak Hastaları Derneği listesinde
+    ('bebek', 'Bebek ve anne ürünleri', 'gida', 'bebek', []),   # Çölyak Hastaları Derneği'nde bölüm; iki listede tek "BEBEK MAMASI" satırı
     ('alkollu', 'Alkollü içkiler (bira, rakı, votka, cin)', 'gida', 'alkol',
      [r'^bira\b', r'^raki\b', r'^ickiler', r'^raki votka']),
     ('sarap', 'Şarap', 'gida', 'alkol', [r'^sarap']),
@@ -154,11 +154,64 @@ CATS = [
 CAT = {c[0]: {'id': c[0], 'name': c[1], 'domain': c[2], 'family': c[3]} for c in CATS}
 _CAT_RX = [(c[0], c[2], [re.compile(p) for p in c[4]]) for c in CATS]
 
+# Kategorinin kendisi hangi ürün türü? Satırın metninde tür yazmayabilir: PUDİNG başlığı altındaki "Dr. Oetker Kakaolu"
+# "kakaolu puding"dir. Yazım: "niteleyen>tür|eş adı"; niteleyen varsa tek başına tür yetmez ("sos" araması çikolata sosunu
+# ancak sade sos yoksa bulur), sondaki "!" niteleyen de aranmadıkça hiç sayılmaz ("pınar su" meyve suyu değildir). "~" ile başlayan
+# eş ad satırda sayılır ama tek başına kategoriyi açmaz ("mısır" araması bulgur sayfası değildir).
+# Birden çok ayrı ürünü toplayan kategorilerin (atıştırmalık, "jambon, kavurma, füme et", "pekmez ve tahin") türü yoktur:
+# orada satırın kendi metninde yazmayan ürün onaylı sayılmaz. Ayrı türleri AYRI'da.
+TUR = {
+    'ayran': 'ayran', 'badem-unu': 'badem>un!', 'baharat': 'baharat', 'bal': 'bal', 'balik': 'balik', 'bebek': 'bebek|mama',
+    'sarap': 'sarap', 'boza': 'boza', 'bulgur': 'bulgur|~misir', 'chia': 'chia|~tohum', 'cips': 'cips|chips', 'cay': 'cay|tea',
+    'cikolata-sosu': 'cikolata>sos', 'damla-cikolata': 'damla>cikolata', 'sicak-cikolata': 'sicak>cikolata', 'cikolata': 'cikolata|chocolate|chocolat',
+    'tatlandirici': 'tatlandirici|seker|stevia|fruktoz', 'domates': 'domates', 'dondurma-kulahi': 'dondurma>kulah', 'dondurulmus-sebze': 'dondurulmus>sebze',
+    'dondurma': 'dondurma', 'doner': 'doner', 'hamburger': 'hamburger|kofte', 'ekmek': 'ekmek', 'lor': 'lor|~peynir', 'lokum': 'lokum',
+    'maca': 'maca', 'makarna-sosu': 'makarna>sos', 'makarna': 'makarna', 'manti': 'manti', 'margarin': 'margarin',
+    'yogurt-mayasi': 'yogurt kefir>maya', 'maya': 'maya', 'mayonez': 'mayonez', 'meyve-suyu': 'meyve>suyu!', 'aromali-sut': 'aromali meyveli>sut',
+    'bitkisel-icecek': 'gazli bitkisel>icecek|sut', 'maden-suyu': 'maden>suyu!', 'toz-icecek': 'toz>icecek', 'misir-gevregi': 'misir>gevrek',
+    'misir-nisastasi': 'misir>nisasta', 'misir-unu': 'misir>un', 'hindistan-cevizi': 'hindistan>cevizi!', 'irmik': 'irmik|~misir',
+    'kabartma-tozu': 'kabartma>toz!', 'kadayif': 'kadayif', 'kahve': 'kahve|coffee', 'kinoa': 'kinoa', 'kakao': 'kakao', 'karabugday': 'karabugday|grecka',
+    'karbonat': 'karbonat', 'kaymak': 'kaymak', 'keciboynuzu': 'keciboynuzu', 'kefir': 'kefir', 'kestane-sekeri': 'kestane>seker!',
+    'kestane-unu': 'kestane>un', 'kesme-seker': 'kesme>seker', 'ketcap': 'ketcap', 'kokorec': 'kokorec', 'konserve': 'konserve',
+    'krem-santi': 'krem>santi', 'krema': 'krema', 'kuruyemis': 'kuruyemis|cerez', 'labne': 'labne', 'limon-sosu': 'limon>sos', 'limonata': 'limonata',
+    'eriste': 'eriste', 'galeta-unu': 'galeta>un!', 'baklagil-unu': 'nohut mercimek fasulye>un', 'un': 'un|~karisim', 'hardal': 'hardal',
+    'corba': 'corba', 'helva': 'helva', 'hindi': 'hindi', 'nar-eksisi': 'nar>eksi!', 'sos': 'sos', 'pasta': 'pasta|~yas', 'pastirma': 'pastirma',
+    'patates-unu': 'patates>un', 'patlamis-misir': 'patlamis>misir', 'pamuk-seker': 'pamuk>seker!', 'peynir': 'peynir', 'pismaniye': 'pismaniye',
+    'pirinc-unu': 'pirinc>un', 'puding': 'puding', 'pudra-sekeri': 'pudra>seker!', 'recel': 'recel', 'sakiz': 'sakiz', 'salam': 'salam',
+    'salca': 'salca', 'salep': 'salep', 'sirke': 'sirke', 'sosis': 'sosis', 'spirulina': 'spirulina', 'sucuk': 'sucuk', 'sutlu-tatli': 'sutlu>tatli',
+    'sut': 'sut', 'salgam': 'salgam|~suyu', 'sehriye': 'sehriye', 'sekerleme': 'sekerleme|seker', 'tatli': 'tatli', 'tarhana': 'tarhana',
+    'tavuk-harci': 'tavuk kofte>harc!', 'tavuk-suyu': 'tavuk>suyu!', 'tavuk': 'tavuk', 'teff': 'teff', 'tereyagi': 'tereyagi', 'toz-seker': 'toz>seker', 'tursu': 'tursu',
+    'vanilya': 'vanilya', 'yogurt': 'yogurt', 'yulaf': 'yulaf', 'zeytin': 'zeytin',
+    'makyaj': 'makyaj', 'dis-macunu': 'dis>macun!', 'deodorant': 'deodorant',
+}
+AYRI = {'atistirmalik': 'atistirmalik', 'jambon': 'jambon kavurma fume', 'alkollu': 'bira raki votka cin icki', 'gullac': 'gullac yufka',
+        'lavas': 'lavas tortilla', 'pekmez-tahin': 'pekmez tahin', 'pestil': 'pestil kome', 'sampuan': 'sampuan sabun', 'krem-gunes': 'krem losyon'}
+# Başlığı türleri saymayan karışık kategori: İstanbul'un ATIŞTIRMALIK başlığı altındaki "Schar (Tüm ürünleri)" bunların hepsidir
+SAYAR = {'atistirmalik': 'krokan cips biskuvi kek borek kraker gofret kurabiye bar gevrek grissini cubuk'}
+# sıradan ürünü buğdaydan (birada arpadan) yapılan kategoriler: burada yalnız adı yazan ya da "glutensiz" çeşidi onaylı olabilir
+BUGDAYLI = {'un', 'ekmek', 'makarna', 'sehriye', 'eriste', 'irmik', 'bulgur', 'pasta', 'gullac', 'manti', 'galeta-unu', 'kadayif',
+            'lavas', 'dondurma-kulahi', 'tarhana', 'atistirmalik', 'tatli', 'misir-gevregi', 'yulaf'}
+
+# buğdaylı türlerin sözcükleri (kategorisi karışık olan "atıştırmalık" satırlarında tür buradan anlaşılır)
+UNLU = re.compile(r'(?:biskuvi|kurabiye|kraker|gofret|borek|boreg|simit|galeta|grissini|pogaca|corek|coreg|muffin|brownie|donut|kornet|baklava|pizza|kruvasan|'
+                  r'cookie|bagel|noodle|kuskus|makarna|eriste|sehriye|ekme[kg])|(?:kek|un|tart|pide)(?:i|u|ler\w*|lar\w*)?$')
+# aramada yalnız bunlar yazıldıysa ("bağdat un") onay, adında başka söz olan ürüne ("Bağdat Mısır Unu") değil o ürüne bağlıdır
+UNLU_TUR = ('un ekmek makarna biskuvi kurabiye kraker gofret kek borek simit galeta grissini pogaca corek tart muffin baklava pizza pide lavas tortilla '
+           'noodle kuskus eriste sehriye irmik bulgur tarhana pasta manti kadayif yufka kulah kornet gevrek').split()
+# türü de olsa hammadde sayılan sözcükler: "elisa gold karabuğday" araması "Karabuğday Unu"nu bulur. Ötekilerde tür başka ürünün
+# adında geçiyorsa aranan ürün o değildir: "yayla peynir" ≠ "Yayla Peynir … Mayaları", "naturpy süt" ≠ "Süt Reçeli"
+HAMMADDE = 'karabugday grecka kinoa teff chia spirulina yulaf irmik bulgur keciboynuzu domates misir un'.split()
+# ürünü değil yalnız türünü söyleyen sözcükler: "eti bisküvi" markanın bütün bisküvilerini sorar, "eti pronot" bir ürünü
+TUR_SOZ = sorted({w for v in TUR.values() for w in re.split(r'[ >|!~]', v) if len(w) > 1} | set('''
+biskuvi kek kurabiye kraker gofret borek simit galeta grissini pogaca corek tart muffin brownie donut kornet kulah lavas tortilla yufka
+gullac baklava pizza pide gevrek granola musli noodle kuskus bar cubuk patlak krokan atistirmalik jambon kavurma fume et raki votka cin
+bira viski icki likor pekmez tahin pestil kome ezme icecek su suyu tozu yag losyon krem sampuan sabun jel macun'''.split()))
+
 # Kategori adlarındaki kelimeler (ürün tarifinden çıkarılır)
 CAT_WORDS = {
     'ayran': 'ayran ayrani', 'bal': 'bal bali', 'baharat': 'baharat baharatlar baharati',
     'sicak-cikolata': 'sicak', 'damla-cikolata': 'damla', 'cikolata-sosu': 'sos sosu', 'balik': 'balik ton', 'boza': 'boza bozasi',
-    'cikolata': 'cikolata cikolatalar chocolate chocolat cikolatasi', 'cips': 'cips cipsi chips',
+    'cikolata': 'cikolata cikolatalar cikolatasi', 'cips': 'cips cipsi chips',
     'dondurma': 'dondurma dondurmasi dondurmalari', 'ekmek': 'ekmek ekmegi ekmekleri ekmekler',
     'lor': 'lor loru', 'lokum': 'lokum lokumu lokumlari', 'makarna': 'makarna makarnasi makarnalari',
     'margarin': 'margarin', 'maya': 'maya mayasi', 'mayonez': 'mayonez', 'kefir': 'kefir',
@@ -194,8 +247,8 @@ tatlilar atistirmaliklar
 '''.split())
 
 CAUTION_RX = re.compile(
-    r'\b(haric|disinda|disindaki|dikkat|okuyun|okuyunuz|okunmali|okunmalidir|okuyarak|okunarak|'
-    r'etiket\w*|ibare\w*|yazan|yazanlar|yazili|sadece|icerebilir|glutenli|sorgula\w*|kosul\w*|'
+    r'\b(haric(?!en\b)\w*|disinda\w*|dikkat|okuyun|okuyunuz|okunmali|okunmalidir|okuyarak|okunarak|'
+    r'etiket\w*|ibare\w*|yazan|yazanlar|yazili|yazmali\w*|yazmasi|yaziyorsa|sadece|icerebilir|glutenli\w*|sorgula\w*|kosul\w*|'
     r'sartiyla|uyari\w*|logosu|amblem\w*)\b')
 WARN_RX = re.compile(
     r'\b(gluten icer(?:ir|iyor|mektedir|ebilir)|glutenli|almayiniz|almamaliyiz|kullanmayiniz|'

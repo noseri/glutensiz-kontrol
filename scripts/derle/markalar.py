@@ -15,6 +15,11 @@ BRANDS = [
     ('Dr. C. Tuna', ['dr c tun', 'dr c tuna']),
     ('Elisa Gold', ['elisa gold', 'eliza gold', 'elize gold', 'elze gold']),
     ('Schär', ['schar', 'schaer']),
+    ('HiPP', ['hipp', 'hip']),
+    ('Cappy', ['cappy', 'capy']),
+    ('Vivident', ['vivident']),
+    ('Tunaş', ['tunas']),       # ayrı iki helva markası; yazımları benziyor diye birleştirilmez
+    ('Tuntaş', ['tuntas']),
     ('Glutensiz Fabrika', ['glutensiz fabrika']),
     ('Glutensiz Ada', ['glutensiz ada']),
     ('Glutensiz Mutfak', ['glutensiz mutfak']),

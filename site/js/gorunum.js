@@ -27,8 +27,8 @@ function drawTabs(){
 function legend(){
   const rows = [
     ['v-ok', ICON.ok2, 'İki listede', 'Yeşil — iki listede de', 'Önceliğiniz: hem İstanbul hem Ankara onaylı.'],
-    ['v-one', ICON.ok, 'Tek listede', 'Sarı — tek listede', 'Yalnızca bir dernek onaylı: paketi inceleyerek alın.'],
-    ['v-no', ICON.no, 'Listede yok', 'Kırmızı — hiçbir listede yok', 'Kuralınıza göre almıyorsunuz.'],
+    ['v-one', ICON.ok, 'Tek listede', 'Sarı — tek listede, şartlı ya da karışık', 'Yalnızca bir dernek onaylı, onayın şartı var (ör. yalnız “glutensiz” yazan çeşidi) ya da markanın bazı ürünleri tek listede: satırı okuyun, paketi inceleyerek alın.'],
+    ['v-no', ICON.no, 'Listede yok', 'Kırmızı — listede yok ya da uyarı var', 'Hiçbir listede yok, açıkça hariç tutulmuş ya da gluten uyarısı var: kuralınıza göre almıyorsunuz.'],
     ['v-bilgi', ICON.info, 'Bilgi', 'Gri — yalnız Çölyak Hastaları listesinde', 'Üçüncü dernek bilgi içindir, rengi değiştirmez. Bu dernek bir ürüne “gluten içerir” diyorsa o ürün yeşil görünmez.']
   ];
   if (KIS()) rows.push(['v-us', ICON.us, 'Bizim listemiz', 'Mavi — bizim listemiz', 'Sizin eklediğiniz ürünler; dernek onayı değil. Kimin, ne zaman eklediği yazılı.']);
@@ -50,18 +50,29 @@ function weekChanges(){
   return '<div class="sec" role="heading" aria-level="2"><span>Bu hafta değişenler</span><span>' + fmtDate(e.date) + '</span></div>' +
     '<div class="card wk"><p class="wk-h"><b>' + e.added.length + '</b> satır eklendi · <b>' + e.removed.length + '</b> satır çıkarıldı</p><ul class="chg">' + items + '</ul>' + more + '</div>';
 }
+// sekmenin dayandığı iki listenin tarihi: bir yıldan eski liste kararı zayıflatır, sayfanın dibinde saklı kalmasın
+const LISTE_ADI = {gida:'Glutensiz Gıdalar', ilac:'Glutensiz İlaçlar', kozmetik:'Makyaj ve Bakım', takviye:'Tıbbi Gıda Destekleri'};
+function listeTarihi(dom, yalnizEski){
+  const s = D.sources || {}, sf = [['İstanbul', ((s.ist || {}).pages || []).find(p => p.title === LISTE_ADI[dom])], ['Ankara', ((s.ank || {}).pages || [])[0]]].filter(x => x[1]);
+  const eski = p => (new Date(D.checked || D.generated) - new Date(p.modified)) / 864e5 > 365;
+  const e = sf.filter(x => eski(x[1]));
+  if (!sf.length || (yalnizEski && !e.length)) return '';
+  return '<p class="small yas">Liste tarihi: ' + sf.map(([ad, p]) => '<span' + (eski(p) ? ' class="eski"' : '') + '>' + ad + ' ' + fmtDate(p.modified) + '</span>').join(' · ') +
+    (e.length ? '. Eski listede ürünün içeriği değişmiş olabilir; paketi okuyun.' : '') + '</p>';
+}
 function home(){
   if (st.dom === 'mekan'){ out.innerHTML = venueHome(); return; }
   const cats = D.cats.filter(c => c.d === st.dom && (CATL[c.id] || []).some(l => l.k === 'ok' || (l.k === 'note' && l.af)));
   cats.sort((a, b) => a.n.localeCompare(b.n, 'tr'));
-  let h = recentRow() + legend() + weekChanges() + tpHome() + usHome();
+  let h = recentRow() + legend() + listeTarihi(st.dom) + weekChanges() + tpHome() + usHome();
   const af = afNotes(st.dom);
   if (st.dom === 'ilac') h += ilacFirms();
   h += '<div class="sec" role="heading" aria-level="2"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + cats.map(catTile).join('') + '</div>';
-  if (af.length) h += '<details class="fold"><summary>Ankara’nın “tüm markalar serbest” dediği kategoriler</summary><div class="fbody">' + af.map(n => '<p><b>' + esc(CAT[n.c].n) + ':</b> ' + esc(n.t) + '</p>').join('') + '<p class="small">Bu kategorilerde listede adı geçmeyen markalar da Ankara listesine göre serbest sayılıyor.</p></div></details>';
+  if (af.length) h += '<details class="fold"><summary>Ankara’nın “tüm markalar serbest” dediği kategoriler</summary><div class="fbody">' + af.map(n => afSatir(n)).join('') + '<p class="small">Bu kategorilerde listede adı geçmeyen markalar da Ankara listesine göre serbest sayılıyor. “Şartlı” yazanlarda önce şartı okuyun.</p></div></details>';
   h += infoBlocks();
   out.innerHTML = h;
 }
+const afSatir = n => '<p><b>' + esc(CAT[n.c].n) + ':</b> ' + esc(n.t) + (n.af === 2 ? ' <span class="sart">Şartlı</span>' : '') + '</p>';
 function ilacFirms(){
   const fs = LN.filter(l => l.c === 'ilac-firma' && l.k === 'ok');
   const by = new Map();
@@ -70,7 +81,7 @@ function ilacFirms(){
     const s = groupStatus(b, 'ilac-firma');
     return '<div class="crow"><div class="chead"><span class="cname">' + esc(BN[b] || b) + '</span>' + chip(s) + '</div><ul class="ls">' + ls.map(l => lineRow(l, [])).join('') + '</ul></div>';
   }).join('');
-  return '<div class="sec" role="heading" aria-level="2"><span>Tüm ilaçları glutensiz sayılan firmalar</span></div><article class="card v-ok"><div class="verdict"><span class="dot">' + ICON.ok2 + '</span><div><p class="vt" role="heading" aria-level="2">Kutudaki üretici firmaya bakın</p><p class="vs">İlaç adı listede yoksa bile üreticisi bu firmalardansa dernek(ler) glutensiz sayıyor.</p></div></div><div class="cats">' + rows + '</div></article>';
+  return '<div class="sec" role="heading" aria-level="2"><span>Tüm ilaçları glutensiz sayılan firmalar</span></div><article class="card v-rd"><div class="verdict"><span class="dot">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">Kutudaki üretici firmaya bakın</p><p class="vs">İlaç adı listede yoksa bile üreticisi bu firmalardansa dernek(ler) glutensiz sayıyor.</p></div></div><div class="cats">' + rows + '</div></article>';
 }
 // ---- mekânlar (iki derneğin mekân bölümleri ve Glutensiz Nokta; karşılaştırma yapılmaz, birden çok listede geçen birleşik)
 const okUrl = u => /^https?:\/\//i.test(u || '');
@@ -198,7 +209,10 @@ function infoBlocks(){
     '<details class="fold"><summary>Nasıl çalışır?</summary><div class="fbody">' +
       '<p>Sayfa iki derneğin listesini satır satır okur, her satırın markasını ve kategorisini bulur, sonra diğer listede aynı markanın aynı ürününü arar.</p>' +
       '<p><span class="kbd">ÇHD</span>: üçüncü liste, Çölyak Hastaları Derneği (İstanbul). Bilgi içindir: satırları kartlarda gri “bilgi” işaretiyle, iki derneğin satırlarının altında görünür ve yeşil/sarı kararı değiştirmez; yalnızca bu listede olan ürün gri “bilgi” kartıyla gösterilir. Tek istisna: bu dernek bir ürün için açıkça “gluten içerir” diyorsa, iki listedeki aynı ürünün yanında kırmızı üçgen çıkar ve kart “Dernekler çelişiyor” der.</p>' +
-      '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı.</p>' +
+      '<p><b>Kartın rengi aradığınız ürüne göre çıkar.</b> Kart, yalnızca aradığınız ürünü iki liste de adıyla (ya da “X’in tüm ürünleri” diyerek) onaylıyorsa ve onayın şartı yoksa yeşildir. Markanın başka bir ürününün onaylı olması yetmez. Bir dernek aradığınız ürünü açıkça hariç tutuyorsa (“krem peynir hariç”) ya da gluten uyarısı veriyorsa kart kırmızıdır.</p>' +
+      '<p><b>Buğdaylı olabilen türlerde daha sıkıdır.</b> Un, ekmek, bisküvi, makarna, bira gibi ürünlerde liste yalnız “glutensiz” yazan çeşidi onaylıyorsa kart sarıdır: “Yalnız paketinde glutensiz yazan çeşidi”. Liste tek bir ürünü adıyla onaylıyorsa markanın öteki ürünleri onaylı sayılmaz.</p>' +
+      '<p><b>Çeşidin adı listede yoksa</b> (“eker süzme yoğurt”) ama dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır: “Çeşidin adı listede yazmıyor”, paketi okuyarak alın. Dernek o türde bütün markalara izin veriyorsa (maden suyu, tereyağı) o not gösterilir.</p>' +
+      '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı. <span class="kbd">Kırmızı daire</span>: satır aradığınız ürünü hariç tutuyor.</p>' +
       '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her pazartesi kontrol edilir; son kontrol 2 haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
       (KIS() ? '<p><span class="kbd">Mavi yer imi</span>: “Bizim listemiz”, yani sizin eklediğiniz ürünler. Dernek onayı değildir ve yeşil/sarı/kırmızı kararı değiştirmez. Kimin eklediğini telefondaki ekleme şifresi, tarihi sunucunun saati belirler; kayıt sonradan değiştirilemez. Listeden çıkarılan ürünler “Geçmiş” bölümünde kimin, ne zaman çıkardığıyla birlikte kalır. Elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar; paketi okuyup “Kontrol ettim”e dokunduğunuzda kimin, ne zaman kontrol ettiği yazılır.</p>' : '') +
       (KIS() ? '<p><span class="kbd">Tepkiler</span>: bir ürün satırına dokunarak beğendim, beğenmedim ya da favori diyebilirsiniz; satırda baş harflerle görünür, ana sayfada “Tepkilerimiz” altında toplanır; “İkimiz de” ikinizin de beğendiklerini gösterir. Tat bilgisi güvenlik kararını değiştirmez.</p><p><span class="kbd">Bize dokundu</span>: listede olsa bile rahatsızlık yapan ürün için tarih, ne olduğu, olası neden (çapraz bulaşma mı, gluten dışı bir şey mi ağır geldi) ve paket bilgisiyle (parti no, son kullanma tarihi, üretici) kayıt tutulur; ürünün ve markanın yanında ikinizde de uyarı olarak görünür. Kendi kaydınızı silebilirsiniz.</p><p>Bu bölümler yalnızca şifresi girilmiş telefonlarda görünür; herkese açık sayfada ve depoda yer almaz.</p>' : '') +
@@ -228,6 +242,16 @@ function results(q){
       h += '<p class="small moved">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === from)[1] + ' sekmesinde yok; <b>' + moved + '</b> listesinde gösteriliyor.</p>';
     } else st.dom = from;
   }
+  // hiçbir satır aramanın bütününü yazmıyorsa: marka listedeyse onun kartı ("eker süzme yoğurt"); bu tür için "bütün markalar
+  // serbest" notu varsa ve marka bu türde hiç geçmiyorsa not gösterilir ("doğuş çay")
+  if (!r.brands.length && !r.cats.length && st.dom !== 'ilac' && r.qt.some(t => MIKTAR.test(t)) && r.qt.some(t => !MIKTAR.test(t))){
+    q = r.qt.filter(t => !MIKTAR.test(t)).map(t => yazildigi([t])).join(' ');   // "pınar süt 1 lt": ambalajın boyu listede yazmaz
+    r = search(q);
+  }
+  if (!r.brands.length && !r.cats.length && st.dom !== 'ilac'){
+    const g = search(q, true);
+    if (g.brands.length && !(serbestNotu(r.qt) && g.brands.every(b => karar(b, g.res.get(b), g.qt).v === 'yok'))) r = g;
+  }
   // bizim listemizdeki eşleşmeler (tüm sekmelerde)
   const us = searchUs(q);
   const usBlock = us.length ? '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + us.length + '</span></div>' + usCard(us.slice(0, 30)) : '';
@@ -238,31 +262,32 @@ function results(q){
     vh.slice(0, 3).map(v => venueCard(v, '')).join('') + '</div>' + '<p class="addline"><button class="lnk" data-mq="1">Mekânlar sekmesinde ' + (vh.length > 3 ? 'tümünü (' + vh.length + ') ' : '') + 'gör</button></p>' : '';
   const yerAra = vh.some(v => r.qt.every(t => norm([v.ad, v.il, v.ilce, v.semt, v.sube].join(' ')).split(' ').some(x => x.startsWith(t))));
   // kategori adıyla eşleşme
-  const catOnly = r.cats.length && !r.brands.some(b => r.score(b) <= 1);
+  // türün adı tam yazıldıysa ("süt", "un") o adla başlayan marka olsa da ("Sütaş", "Unilever") kategori açılır; markalar altında düğme olur
+  const uyum = r.cats.length ? turUyum(r.cats[0], r.qt) : 9, basi = r.brands.filter(b => r.score(b) <= 1);
+  const catOnly = !r.brands.some(b => r.score(b) === 0) && (uyum === 0 || (!basi.length && (uyum === 1 || (uyum === 2 && r.cats.length === 1))) || (uyum < 9 && !r.brands.length));
   if (catOnly){
-    const best = r.cats.slice().sort((a, b) => (a.nn.split(' ')[0] === r.qt[0] ? 0 : 1) - (b.nn.split(' ')[0] === r.qt[0] ? 0 : 1) || a.nn.length - b.nn.length)[0];
+    const best = r.cats.slice().sort((a, b) => turUyum(a, r.qt) - turUyum(b, r.qt) || (a.nn.split(' ')[0] === r.qt[0] ? 0 : 1) - (b.nn.split(' ')[0] === r.qt[0] ? 0 : 1) || a.nn.length - b.nn.length)[0];
     const others = r.cats.filter(c => c !== best);
+    if (basi.length) h += '<div class="recent mrk"><span class="rl">Marka mı arıyordunuz?</span>' + basi.slice(0, 8).map(b => '<button class="sg" data-q="' + esc(BN[b] || b) + '">' + esc(BN[b] || b) + '</button>').join('') + '</div>';
     st.cat = best.id;
-    out.innerHTML = h + usBlock + catView(best.id, true) + (others.length ? '<div class="sec" role="heading" aria-level="2"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + vBlock + addLine;
+    out.innerHTML = h + usBlock + catView(best.id, true, r.qt) + (others.length ? '<div class="sec" role="heading" aria-level="2"><span>İlgili kategoriler</span></div><div class="grid">' + others.slice(0, 6).map(catTile).join('') + '</div>' : '') + vBlock + addLine;
     return;
   }
   const exact = r.brands.filter(b => r.score(b) === 0);
-  const strong = r.brands.filter(b => r.score(b) <= 2);
+  const strong = r.brands.filter(b => r.score(b) < 3);
   const weak = r.brands.filter(b => r.score(b) === 3);
   const catHtml = r.cats.length ? '<div class="sec" role="heading" aria-level="2"><span>Kategori</span></div><div class="grid">' + r.cats.slice(0, 6).map(catTile).join('') + '</div>' : '';
   if (!exact.length) h += catHtml;
   if (r.brands.length){
     const cards = strong.length ? strong : weak;
     const rest = strong.length ? weak : [];
-    h += '<div class="sec" role="heading" aria-level="2"><span><b>' + cards.length + '</b> marka</span><span>' + DOMAINS.find(d => d[0] === st.dom)[1] + '</span></div>';
+    h += '<div class="sec" role="heading" aria-level="2"><span><b>' + cards.length + '</b> marka</span><span>' + DOMAINS.find(d => d[0] === st.dom)[1] + '</span></div>' + listeTarihi(st.dom, true);
     cards.slice(0, 30).forEach(b => { h += brandCard(b, r.res.get(b), r.qt, st.open.has(b)); });
     if (cards.length > 30) h += '<p class="small">İlk 30 marka gösteriliyor; aramayı daraltın.</p>';
     if (rest.length){
       h += '<div class="sec" role="heading" aria-level="2"><span>Ürün adında geçenler</span><span>' + rest.length + '</span></div><div class="card">' +
         rest.slice(0, 40).map(b => {
-          const ls = r.res.get(b), cs = [...new Set(ls.map(l => l.c))];
-          const so = {cf:-1, both:0, mixed:1, part:2, ist:3, ank:3, read:4, chd:5, warn:6};
-          const s0 = cs.map(c => groupStatus(b, c)).sort((x, y) => so[x] - so[y])[0];
+          const ls = r.res.get(b), s0 = markaDurumu(b, ls, r.qt);
           return '<button class="brow" data-q="' + esc(BN[b] || b) + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(ls.map(l => l.t).join(' · ')) + '</span></span>' + chip(s0) + '</button>';
         }).join('') + '</div>';
     }
@@ -288,17 +313,30 @@ function results(q){
       // sekme elle seçildi; burada yok ama başka listelerde var: kırmızı karar verme
       h += '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === st.dom)[1] + ' listesinde yok</p><p class="vs">Başka listelerde sonuç var:</p></div></div>' +
         '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div></article>';
+    } else if (st.dom === 'ilac'){
+      // ilacın listede olmaması "almayın" demek değildir; doktorun verdiği ilaç bu yüzden bırakılmaz
+      h += '<article class="card v-rd ilac-yok"><div class="verdict"><span class="dot">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ilaç listelerinde yok</p>' +
+        '<p class="vs"><b class="k">Bu, glutenli demek değildir</b> · Kutudaki üretici firmayı aşağıdaki listeyle karşılaştırın ve eczacınıza sorun. Doktorunuzun verdiği ilacı kendiliğinizden bırakmayın.</p></div></div>' +
+        (sg.length ? '<div class="empty" style="padding-top:0">Yazım farkı olabilir — bunu mu demek istediniz?</div><div class="sugg">' + sg.map(s => '<button class="sg" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' : '') +
+        (KIS() && !us.length ? addBtn(q.trim(), '“' + q.trim() + '” ürününü listemize ekle') : '') + '</article>' + ilacFirms();
+    } else if (serbestNotu(r.qt)){
+      // markası listede olmayan ama dernek "bu türde bütün markalar serbest" dediği ürün: "beypazarı maden suyu"
+      const n = serbestNotu(r.qt);
+      h += '<article class="card v-' + (n.af === 1 ? 'one' : 'rd') + '"><div class="verdict"><span class="dot">' + (n.af === 1 ? ICON.ok : ICON.eye) + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '”</p>' +
+        '<p class="vs"><b class="k">' + (n.af === 1 ? 'Yalnızca ' + SRCN[n.s] + ' listesine göre serbest' : 'Etiketi okunacak') + '</b> · Bu ürün adıyla listelerde yok; ' + SRCN[n.s] + ' bu tür için bütün markalara izin veriyor. Notu okuyun, paketi inceleyerek alın.</p></div></div>' +
+        '<div class="cats"><div class="crow"><div class="chead"><span class="cname">' + esc(CAT[n.c].n) + '</span></div><div class="note' + (n.af === 1 ? ' af' : '') + '"><span class="src">' + SRC[n.s] + '</span>' + decorate(n.t) + '</div></div></div>' +
+        (KIS() && !us.length ? addBtn(q.trim(), '“' + q.trim() + '” ürününü listemize ekle') : '') + '</article>';
     } else {
     h += '<article class="card v-no"><div class="verdict"><span class="dot">' + ICON.no + '</span><div>' +
       (us.length ? '<p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” dernek listelerinde yok</p><p class="vs"><b class="k">Derneklerde bulunamadı</b> · Yalnızca bizim listemizde var (yukarıda).</p>'
-        : '<p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” hiçbir listede yok</p><p class="vs"><b class="k">Hiçbir listede bulunamadı</b> · Kuralınıza göre almıyorsunuz.</p>') + '</div></div>' +
+        : '<p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” hiçbir listede yok</p><p class="vs"><b class="k">Hiçbir listede bulunamadı</b> · Kuralınıza göre almıyorsunuz. İlaç arıyorsanız eczacınıza sorun.</p>') + '</div></div>' +
       (sg.length ? '<div class="empty" style="padding-top:0">Yazım farkı olabilir — bunu mu demek istediniz?</div><div class="sugg">' + sg.map(s => '<button class="sg" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' : '') +
       (other.length ? '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div>' : '') +
       (KIS() && !us.length ? addBtn(q.trim(), '“' + q.trim() + '” ürününü listemize ekle') : '') +
       '</article>';
     if (st.dom === 'gida'){
       const af = afNotes('gida');
-      if (af.length) h += '<details class="fold"><summary>Ama şu kategorilerde Ankara tüm markaları serbest sayıyor</summary><div class="fbody">' + af.map(n => '<p><b>' + esc(CAT[n.c].n) + ':</b> ' + esc(n.t) + '</p>').join('') + '</div></details>';
+      if (af.length) h += '<details class="fold"><summary>Ama şu kategorilerde Ankara tüm markaları serbest sayıyor</summary><div class="fbody">' + af.map(afSatir).join('') + '</div></details>';
     }
     }
   }
@@ -306,19 +344,23 @@ function results(q){
   if (!(none && !us.length && !other.length)) h += addLine;  // boş sonuçta ekleme düğmesi zaten kırmızı kartın içinde (mekân aramasında hiç gerekmez)
   out.innerHTML = h;
 }
-function catView(id, fromSearch){
+// toks: kategoriye aramadan gelindiyse aranan sözcükler. Birden çok türü toplayan kategoride ("Soslar (soya sosu dahil)",
+// "Jambon, kavurma, füme et") yalnız aranan türü yazan markalar gösterilir; kalanı "Tümünü göster" ile açılır.
+function catView(id, fromSearch, toks){
   const c = CAT[id]; if (!c) return '';
-  const ls = CATL[id] || [];
-  const bs = new Map();
-  ls.forEach(l => { if (l.b && l.k !== 'note') { if (!bs.has(l.b)) bs.set(l.b, []); bs.get(l.b).push(l); } });
-  const sec = {cf:[], both:[], part:[], ist:[], ank:[], read:[], chd:[], warn:[]};
-  bs.forEach((lst, b) => { const s = groupStatus(b, id); (sec[s === 'mixed' ? 'both' : s] || sec.ist).push(b); });
+  const ls = CATL[id] || [], P = (toks || []).filter(t => !BOS.test(t));
+  // tek türlü kategoride süzmeye gerek yok: "mısır unu" araması MISIR UNU başlığının tamamıdır
+  const tw = c.tur.q.concat(c.tur.h, c.tur.a), suz = P.length > 0 && c.d !== 'ilac' && !(c.tur.h.length && P.every(t => tokMatch(t, tw)));
+  const bs = new Map(), hepsi = new Set();
+  ls.forEach(l => { if (!l.b || l.k === 'note') return; hepsi.add(l.b); if (suz && !bag(l, P)) return; if (!bs.has(l.b)) bs.set(l.b, []); bs.get(l.b).push(l); });
+  const sec = {cf:[], dk:[], both:[], gz:[], sart:[], mixed:[], part:[], ist:[], ank:[], read:[], chd:[], warn:[]};
+  bs.forEach((lst, b) => sec[lst.length === (LBY[b] || []).filter(l => l.c === id && l.k !== 'note').length ? groupStatus(b, id) : durum(lst)].push(b));   // süzülmemişse ana sayfadaki sayılarla aynı kural
   for (const k in sec) sec[k].sort((a, b) => (BN[a] || a).localeCompare(BN[b] || b, 'tr'));
   const notes = ls.filter(l => l.k === 'note');
-  const n = catCounts(id);
+  const n = Object.fromEntries(Object.entries(sec).map(([k, a]) => [k, a.length]));
   let h = (fromSearch ? '' : '<button class="back" data-back="1">' + ICON.back + (history.state && history.state.gk === 'kat' && history.state.q ? 'Aramaya dön' : 'Tüm kategoriler') + '</button>') +
-    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.cf, 'marka çelişkili'], [n.both, 'marka iki listede'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara'], [n.chd, 'yalnız Çölyak Hastaları (bilgi)']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
-  if (notes.length) h += notes.filter(nn => KAYNAK(nn.s)).concat(notes.filter(nn => !KAYNAK(nn.s))).map(nn => '<div class="note' + (nn.af && KAYNAK(nn.s) ? ' af' : '') + (KAYNAK(nn.s) ? '' : ' bilgi') + '"><span class="src">' + SRC[nn.s] + '</span>' + esc(nn.t) + '</div>').join('');
+    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.cf, 'marka çelişkili'], [n.dk, 'markanın bazı ürünleri glutenli'], [n.both, 'marka iki listede'], [n.gz, 'marka iki listede, yalnız “glutensiz” çeşidi'], [n.sart, 'marka iki listede, şartlı'], [n.mixed, 'marka karışık'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara'], [n.chd, 'yalnız Çölyak Hastaları (bilgi)']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
+  if (notes.length) h += notes.filter(nn => KAYNAK(nn.s)).concat(notes.filter(nn => !KAYNAK(nn.s))).map(nn => '<div class="note' + (nn.af === 1 && KAYNAK(nn.s) ? ' af' : '') + (KAYNAK(nn.s) ? '' : ' bilgi') + '"><span class="src">' + SRC[nn.s] + '</span>' + decorate(nn.t) + '</div>').join('');
   if (!fromSearch) h += usCatBlock(c);  // aramadan gelindiyse eşleşmeler zaten yukarıda
   const block = (key, title) => {
     if (!sec[key].length) return '';
@@ -326,10 +368,11 @@ function catView(id, fromSearch){
       sec[key].map(b => {
         const lst = bs.get(b).slice().sort(lineOrder);
         const open = st.open.has(id + '|' + b);
-        return '<button class="brow" data-ob="' + esc(id + '|' + b) + '" aria-expanded="' + open + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(lst.map(l => l.t).join(' · ')) + '</span></span>' + chip(key === 'both' ? groupStatus(b, id) : key) + '</button>' +
+        return '<button class="brow" data-ob="' + esc(id + '|' + b) + '" aria-expanded="' + open + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(lst.map(l => l.t).join(' · ')) + '</span></span>' + chip(key) + '</button>' +
           (open ? '<div class="bdet"><ul class="ls">' + lst.map(l => lineRow(l, [])).join('') + '</ul></div>' : '');
       }).join('') + '</div>';
   };
-  h += block('cf', 'Dernekler çelişiyor') + block('both', 'İki listede de') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('chd', 'Yalnız Çölyak Hastaları listesinde (bilgi)') + block('warn', 'Uyarılar');
+  h += block('cf', 'Dernekler çelişiyor') + block('dk', 'Dikkat: bazı ürünleri glutenli') + block('both', 'İki listede de') + block('gz', 'İki listede: paketinde “glutensiz” yazan çeşidi') + block('sart', 'İki listede, şartlı') + block('mixed', 'Karışık: bazı ürünleri tek listede') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('chd', 'Yalnız Çölyak Hastaları listesinde (bilgi)') + block('warn', 'Uyarılar');
+  if (bs.size < hepsi.size) h += '<p class="addline"><button class="lnk" data-cat="' + id + '">' + esc(c.n) + ': tümünü göster (' + hepsi.size + ' marka)</button></p>';
   return h;
 }

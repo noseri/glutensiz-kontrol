@@ -228,12 +228,17 @@ def from_chd(mekan, kafe):
 _ANK_TAM = re.compile(r'\s*[-–]?\s*sadece\s+glutensiz\s+ürün\s+hizmeti\s+vermektedir\.?', re.I)
 
 
+_BASKASI = re.compile(r'\b(?:yapan|ureten|olan)\b.*\burunleri\b')
+_ADRES_NOT = re.compile(r'^(.{15,}?/ ?ANKARA)[ .]+(\S.{20,})$')   # adresle aynı satırda devam eden öğüt
+
+
 def from_ank(mekan, otel):
     """Ankara listesi: ad büyük harfli ("CEMALİ CAFE -ANKARA"), ayrıntı satırları adres, telefon ve not karışık."""
     out = []
     for v, tur in [(x, 'mekan') for x in mekan or []] + [(x, 'otel') for x in otel or []]:
         name = clean(v.get('name', ''))
-        tam = bool(_ANK_TAM.search(name)) or any(_TAM.search(norm(d)) for d in v.get('details', []))
+        # "Tamamen glutensiz üretim yapan Sevgi Fırınının ürünleri bulunmaktadır": tamamen glutensiz olan bu kafe değil
+        tam = bool(_ANK_TAM.search(name)) or any(_TAM.search(norm(d)) and not _BASKASI.search(norm(d)) for d in v.get('details', []))
         name = _ANK_TAM.sub('', name)
         name = re.sub(r'\s*[-–]\s*(ANKARA|Ankara)\s*[-–]?\s*$', '', name).strip(' .-–')
         extra = ''
@@ -243,6 +248,7 @@ def from_ank(mekan, otel):
             name = name[:m.start()].strip()
         adres, notes, tels, ad_bitti = [], [], [], False
         dets = [clean(re.sub(r'^\s*adres\s*:\s*', '', d, flags=re.I)) for d in v.get('details', [])]
+        dets = [x for d in dets for x in ((_ADRES_NOT.match(d).groups() if _ADRES_NOT.match(d) and not _phones(d) else (d,)))]
         for i, d in enumerate(dets):
             ph = _phones(d)
             rest = re.sub(r'\b(?:tel|gsm|cep)\b\.?\s*:?', '', d, flags=re.I)

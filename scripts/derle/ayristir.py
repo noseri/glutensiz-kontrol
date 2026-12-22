@@ -184,6 +184,9 @@ def parse_ist_simple(page, domain, default_cat):
             ctx = compact(m.group(1))
             heading = t
             continue
+        if BEBEK_MAMASI.match(n):
+            lines.append(make_line('ist', 'gida', 'bebek', t, heading, detect_brand(BEBEK_MAMASI.sub('', n))[0], None, i))
+            continue
         lines.append(make_line('ist', domain, 'takviye', t, heading or 'Tıbbi Gıda Destekleri', ctx, None, i))
     if domain == 'ilac':
         lines = merge_ilac_company_rows(lines)
@@ -197,6 +200,10 @@ def parse_ist_simple(page, domain, default_cat):
             merged.append(ln)
         lines = merged
     return lines
+
+
+# takviye bölümünün sonundaki "BEBEK MAMASI: Hipp Bebek Maması. Etiketlerine bakınız." gıdadır; markasının kartında görünsün
+BEBEK_MAMASI = re.compile(r'^bebek mama(?:si|lari)\s+(?=\S+ bebek\b)')
 
 
 def is_company_statement(n):
@@ -235,7 +242,7 @@ def parse_ank(page):
     rows = html_rows(page['content']['rendered'])
     lines, extras = [], {'mekan': [], 'otel': [], 'universite': []}
     section, domain, cat, heading, ctx = 'intro', 'gida', None, '', None
-    cur_venue = None
+    cur_venue, ortak = None, None
     for i, r in enumerate(rows):
         t = camel_split(r['text'])
         n = norm(t)
@@ -288,7 +295,15 @@ def parse_ank(page):
             head2 = ' '.join(re.split(r'\s*-\s*Sadece|\(', t)[0].split()[:3])
             is_detail = (not bold) or n.startswith('tel') or re.match(r'^[\d(]', n) or \
                 re.search(r'\b(cad|sok|mah|no|bulvar|avm|sube|www)\b', norm(head2)) or not is_upperish(head2)
-            if bold and not is_detail:
+            m = re.match(r'^([A-ZÇĞİÖŞÜ]{3,}(?: [A-ZÇĞİÖŞÜ]{3,})+)\s*-\s+(.{15,})$', t)
+            if m and not bold and i + 1 < len(rows) and rows[i + 1]['tag'] == 'h5' and rows[i + 1]['text'].startswith(m.group(1)):
+                ortak = (m.group(1), m.group(2))   # "GOOD BEEF- GLUTENSİZ STEAK …": ardından gelen şubelerin ortak notu
+                cur_venue = None
+                continue
+            if r['tag'] == 'h5' and is_upperish(t):   # şube başlığı kalın yazılmamış: "GOOD BEEF ANTARES AVM ŞUBE"
+                cur_venue = {'name': t, 'details': [ortak[1]] if ortak and t.startswith(ortak[0]) else []}
+                extras['mekan'].append(cur_venue)
+            elif bold and not is_detail:
                 cur_venue = {'name': t, 'details': []}
                 extras['mekan'].append(cur_venue)
             elif cur_venue:
@@ -325,6 +340,9 @@ def parse_ank(page):
                 lines.append(make_line('ank', 'ilac', 'ilac', item, heading, None, None, i))
             continue
         if section == 'takviye':
+            if BEBEK_MAMASI.match(n):
+                lines.append(make_line('ank', 'gida', 'bebek', t, heading, detect_brand(BEBEK_MAMASI.sub('', n))[0], None, i))
+                continue
             lines.append(make_line('ank', 'takviye', 'takviye', t, heading, None, None, i))
             continue
         if section == 'kozmetik':
@@ -409,7 +427,8 @@ def canon_ilac_heading(t):
 
 def split_drug_list(t):
     if t.count(',') >= 2:
-        return [clean(x) for x in re.split(r'[,;]', t) if clean(x) and len(clean(x)) > 1]
+        # "%0,1 İnfüzyon" ve "12,5 mg" ondalık sayıdır, liste değil
+        return [clean(x) for x in re.split(r';|(?<!\d),|,(?!\d)', t) if clean(x) and len(clean(x)) > 1]
     return [t]
 
 

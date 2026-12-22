@@ -6,12 +6,29 @@
 
 Her ürün satırı için iki listeye bakar:
 
-- **Yeşil:** ürün iki listede de var.
-- **Sarı:** yalnızca bir listede; paketi inceleyerek alın.
-- **Kırmızı:** hiçbir listede yok.
+- **Yeşil:** ürün iki listede de var, onayın şartı yok.
+- **Sarı:** yalnızca bir listede, onay şartlı ya da markanın bazı ürünleri tek listede; satırı okuyun, paketi inceleyerek alın.
+- **Kırmızı:** hiçbir listede yok, açıkça hariç tutulmuş ya da gluten uyarısı var.
 - **Mavi (Bizim listemiz):** sizin eklediğiniz ürün. Dernek onayı değildir; kimin, ne zaman eklediği yazılıdır. Yalnızca giriş yapılmış telefonda görünür.
 
-İki listede olup “hariç, sadece, etiketi okunmalı” gibi bir şart taşıyan markalar **Şartlı** olarak işaretlenir.
+Kartın rengi **aranan ürünü gerçekten yazan satırlardan** çıkar; markanın başka bir ürünü iki listede diye aranan ürün yeşil olmaz:
+
+- Yeşil kart, aranan ürünü iki liste de adıyla (ya da “X’in tüm ürünleri” diyerek) onaylıyorsa ve onayın şartı yoksa çıkar. Marka adı, başlıktaki parantez ya da benzeyen bir sözcük onay sayılmaz: “Pınar Salamuralı Peynir” salamı, “Soslar (soya sosu dahil)” başlığı Pınar soya sosunu onaylamaz. Ürünlerin bir kısmı tek listedeyse kart sarı **Karışık** olur.
+- **Hariç tutulan ürün** (“Sütaş, krem peynir hariç”) aranınca kart kırmızıdır ve hangi derneğin neyi hariç tuttuğunu yazar.
+- Onaylı ürünlerin yanında gluten uyarısı da varsa (Kinder, Mabel) marka kartı kırmızı **Dikkat: bazı ürünleri glutenli** der.
+- “Ambalajı okumadan almayınız” gibi satırlar onay değil, **etiketi oku** kuralıdır; iki listede yazması ürünü yeşil yapmaz.
+- “Hariç, sadece, işlenmemiş olması koşuluyla” gibi bir şart varsa kart sarı **İki listede, şartlı** olur, şart altı çizili görünür. Derleyicinin çözemediği yeni bir şart cümlesi de (son ağ, `sart.SUPHE`) sarı sayılır, yeşil olmaz.
+- **Buğdaylı olabilen türler** (un, ekmek, bisküvi, makarna, bira …): liste yalnız “glutensiz” çeşidini onaylıyorsa kart sarı **Yalnız paketinde “glutensiz” yazan çeşidi** der (Barilla, Efes, Söke Un). Liste tek bir ürünü adıyla onaylıyorsa markanın öteki ürünleri onaylı sayılmaz (Eti Bisküvi).
+- **Kategorinin genel uyarısı:** dernek meyve suyu, konserve ya da karabuğday için bütün markalara “ambalajı okuyun” yazdıysa oradaki onaylar sarı **şartlı** olur.
+- **Adı yazmayan çeşit** (“eker süzme yoğurt”, “sek kaşar”): dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır, **Çeşidin adı listede yazmıyor** der; hiçbir zaman yeşil olmaz. Yalnız `liste.js` içindeki `CESITLER` tablosunda sayılan, unla ilgisi olmayan çeşitler için geçerlidir; bilinmeyen ya da unlu sözcükte (“bisküvili”, “panelenmiş”) kart kırmızı kalır ve markanın öteki satırlarını gösterir. Meyve adı “meyveli” sayılır: “sütaş çilekli yoğurt” hariç tutulan üründür. Adını yalnız üçüncü listenin yazdığı çeşit de sarıdır.
+- **Bütün markalar serbest** notu olan türde (maden suyu, tereyağı, toz şeker) markası listede olmayan ürün, derneğin notuyla birlikte sarı görünür; tür aramanın son sözcüğü olmalıdır (“süt burger”, “soğuk çay” bu nota girmez).
+- **İlaçta biçim** ayrıdır: “Zinnat Tablet” onayı şurubu kapsamaz.
+- Listede olmayan **ilaç** için “almayın” denmez; doktorun verdiği ilaç bu yüzden bırakılmaz.
+- Her sekmenin başında iki listenin tarihi yazar; bir yıldan eskiyse sarıdır.
+
+Bu kurallar her yayından önce gerçek listenin bütün satırlarında ve bütün marka + tür aramalarında denenir (`tests/duman.py`, `tests/test_sart.py`).
+
+`data.json` satır alanları: `i` sıra, `u` kalıcı numara, `s` liste, `c` kategori, `t` özgün metin, `h` başlık, `k` tür (`ok` onay, `read` etiketi oku, `warn` uyarı, `note`, `info`), `b` marka, `st` eşleşme (`both`, `part`, `one`), `p` karşı listedeki eşler, `g` markanın o türdeki tümü (2: satırda yalnız marka adı var), `n` hariç tutulan ürünler, `w` şart, `z` yalnız “glutensiz” çeşidi, `y` buğdaylı türde yalnız adı yazan ürün (`a` serinin adı), `af` serbest notu, `x` çelişen satırlar, `e` etiketteki uyarı geçerli.
 
 ## Üçüncü liste: Çölyak Hastaları Derneği (bilgi)
 
@@ -19,9 +36,10 @@ Her ürün satırı için iki listeye bakar:
 
 - **Kartta:** bu derneğin satırları gri “ÇHD” etiketiyle, iki derneğin satırlarının altında görünür; çok satır varsa ilk ikisi görünür, kalanı “… satır daha” ile açılır. Kararın yanında “Çölyak Hastaları listesinde de var” yazar.
 - **Yalnızca bu listede olan ürün:** gri **Bilgi** kartıyla gösterilir (“İstanbul ve Ankara listelerinde yok, paketi inceleyerek alın”); yeşil ya da sarı sayılmaz.
-- **Güvenlik istisnası:** bu dernek bir ürün için açıkça “gluten içerir” diyorsa (uyarı satırı), iki listedeki aynı ürünün satırına kırmızı üçgen ve derneğin sözü eklenir, kart **Dernekler çelişiyor** der; o ürün yeşil görünmez. Temkin: iki listedeki satır ürünü zaten hariç tutuyorsa (“… hariç”) ya da aynı liste o marka için kendi uyarısını yazıyorsa çelişki sayılmaz. Aranan ürün yalnızca bu derneğin uyarı satırıyla eşleşiyorsa kart “Gluten uyarısı var” der.
+- **Güvenlik istisnası:** bu dernek bir ürün için açıkça “gluten içerir” diyorsa (uyarı satırı), iki listedeki aynı ürünün satırına kırmızı üçgen ve derneğin sözü eklenir, kart **Dernekler çelişiyor** der; o ürün yeşil görünmez. Temkin: iki listedeki satır ürünü zaten hariç tutuyorsa (“… hariç”) ya da aynı liste o marka için kendi uyarısını yazıyorsa çelişki sayılmaz. Aranan ürün yalnızca bu derneğin uyarı satırıyla eşleşiyorsa kart “Gluten uyarısı var” der. Tersi de çelişkidir: Ankara “Parafon gluten içermektedir” derken bu derneğin ilaç listesinde Parafon varsa kart kırmızıdır.
+- **“Etiketteki uyarıyı dikkate almayın” diyen satırlar** (beş satır) onay sayılmaz; yanlarında “Etiketteki uyarı geçerlidir” yazar.
 - **Sayfanın okunması:** bu derneğin sayfası kategori başlıklarını, firma adlarını ve ürünleri iç içe yazıyor. Derleyici sayfayı bloklar hâlinde okur: kategori başlığı (kırmızı/altı çizili ya da büyük harfli “KAHVE:”), firma başlığı (kalın ad ya da “… GLUTENSİZ ÜRÜNLER”), firmanın numaralı ve madde işaretli ürün listesi, satır sonundaki firma adı (“… TEMPO”), “X üretimi Y” (marka Y). Her ürünün kategorisi kendi adından çıkar (“Çikolata sos” → Çikolata sosu, “Dijon hardalı” → Hardal); başlık yalnızca ürün adı bir şey söylemiyorsa kullanılır. Firması yazmayan satırlar ürün sayılmaz, kategoride not olarak görünür. Bu listeye özgü marka yazımları (`Calleabut`, `Skt Frt` …) `scripts/derle/chd_sozluk.py` dosyasındadır.
-- **İlaçlar:** 7.500’ü aşkın ilaç, barkoduyla birlikte; barkod numarası yazarak da aranabilir. Barkodla bulunan ilaç iki listede adıyla geçiyorsa karar onlardan gelir, satırları da gösterilir.
+- **İlaçlar:** 7.500’ü aşkın ilaç, barkoduyla birlikte; barkod numarası yazarak da aranabilir. Barkodla bulunan ilaç iki listede adıyla geçiyorsa karar onlardan gelir, satırları da gösterilir; ama yalnızca adı ve biçimi (tablet, şurup…) uyuşuyorsa: “Abilify Solüsyon” onayı tableti kapsamaz.
 
 ## Mekânlar
 
@@ -110,7 +128,7 @@ Elle çalıştırmak için: **Actions → Haftalık liste kontrolü → Run work
 - **Görünüm:** yüzen kontroller (arama, sekmeler, “Yeni arama”, bildirim, pencere çerçevesi) Liquid Glass gibi buzlu cam; ürün kartları ve kararlar her zaman düz ve opak (markette okunurluk). Karar büyük ve kalın: kartın solunda kararın renginde şerit, büyük etiket ve işaret. iPhone’da “Kontrastı Artır” açıksa cam yerine opak zemin.
 - **Sayfa (`site/`):** `index.html` iskelet ve ilk açılışta görünen bölümler, `app.css` görünüm, `js/` altında konularına göre betikler. Betikler ortak bir kapsamda şu sırayla çalışır: `temel` (yardımcılar, durum) → `cevrimdisi` → `kisisel` (giriş, Bizim listemiz) → `ekle` (ekleme/düzeltme formu) → `veri` → `liste` (arama, marka kartları) → `tepki` → `gorunum` → `baslat`. Derleme adımı yoktur.
 - **Sürüm damgası:** yayında `scripts/surum.sh` stil ve betik adreslerine sürüm ekler (`app.css?v=…`); `sw.js` her sürümün dosyalarını kendi önbelleğinde birlikte tutar, böylece telefonda eski ve yeni sürüm karışmaz.
-- **Liste derleyici:** `scripts/pipeline.py` giriş noktasıdır; kod `scripts/derle/` paketindedir ve her katman yalnızca kendinden öncekileri kullanır: `metin` → `kategoriler` → `markalar` → `ortak` → `ayristir` (İstanbul ve Ankara sayfaları) → `chd` (Çölyak Hastaları Derneği sayfaları; bu listeye özgü marka sözlüğü `chd_sozluk`) → `mekan` (bütün kaynakların mekânları tek listede) → `zenginlestir` → `esles` (iki listeyi eşleştirme) → `cikti` (data.json, kalıcı numaralar, çelişkiler). Üçüncü liste iki listenin eşleştirmesi bittikten sonra ayrıca işlenir (`cikti.add_chd`); onu eklemek iki listenin satırlarını ve kararlarını değiştirmez (testle denetlenir).
+- **Liste derleyici:** `scripts/pipeline.py` giriş noktasıdır; kod `scripts/derle/` paketindedir ve her katman yalnızca kendinden öncekileri kullanır: `metin` → `kategoriler` → `markalar` → `ortak` → `sart` (satırın içindeki şartlar: hariç tutulan ürünler, etiketi oku kuralı, serbest notları) → `ayristir` (İstanbul ve Ankara sayfaları) → `chd` (Çölyak Hastaları Derneği sayfaları; bu listeye özgü marka sözlüğü `chd_sozluk`) → `mekan` (bütün kaynakların mekânları tek listede) → `zenginlestir` → `esles` (iki listeyi eşleştirme) → `cikti` (data.json, kalıcı numaralar, çelişkiler). Üçüncü liste iki listenin eşleştirmesi bittikten sonra ayrıca işlenir (`cikti.add_chd`); onu eklemek iki listenin satırlarını ve kararlarını değiştirmez (testle denetlenir).
 - **Sunucu (`worker/`):** `src/index.js`, veritabanı şeması `schema.sql`, var olan veritabanı için sırayla uygulanan `migrations/`.
 
 ## Testler
@@ -121,6 +139,7 @@ Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler
 - **İki telefon:** mayildiz ve heyybenbus aynı anda; giriş/çıkış, Bizim listemiz, tepkiler, dokunma günlüğü, mekân notları (güvenliydi ve geri al, bize dokundu, Gittiklerimiz, kendi kaydını silme), çevrimdışı açılış, gezinti (geri hareketi, uzun aradan sonra ana sayfa), görünüm (cam kontroller, opak içerik, yüksek kontrast, açık ve koyu tema), erişilebilirlik.
 - **Kalıcı numara ve yedek:** yazımı değişen satırın ve yeniden derlenen mekânın numarasını koruması; şifreli yedeğin doğru açılması.
 - **Üçüncü liste ve mekânlar:** Google Sites sayfasının sade HTML’e çevrilmesi, satır türleri (uyarı, koşullu, not), sayfa yapısı (firma blokları, numaralı firma listeleri, satır sonundaki marka, “X üretimi Y”, ürün adından kategori), mekân alanları, mekânların tek listede birleşmesi (il/ilçe, aynı mekânın birleşmesi, şubelerin ayrı kalması, yanlış konumun atılması), iki listenin sonucunun değişmemesi, çelişki kuralı, haftalık güncellemenin bu listeyle davranışı (`test_chd_derle`); arayüzde bilgi satırları, gri bilgi kartı, çelişki kartı, ilaç barkodu, Mekânlar sekmesi (şehir seçimi, ilçe başlıkları, arama, yol tarifi bağlantısı) ve erişilebilirlik (`test_chd`). Test verisindeki örnek ÇHD satırları `tests/veri/chd_ekle.py` ile eklenir.
+- **Şartlar ve kart rengi:** hariç tutulan ürün, uyarı, etiketi oku kuralı ve serbest notu kalıpları (`test_sart`); gerçek listenin bütün satırlarında kart renginin değişmez kuralları (`duman`). `scripts/derle/sart.py` içindeki `ELLE` tablosu kuralın okuyamadığı cümleleri tutar; cümle listede değişirse `test_sart` yeniden okunmasını hatırlatır.
 - Arayüz testleri sabit bir test verisiyle (`tests/veri/data.json`) çalışır, haftalık liste değişse de bozulmaz; gerçek liste ayrıca kısa bir duman testinden geçer.
 
 Yerelde: `npm ci --prefix tests` ve `pip install playwright`, sonra `bash tests/calistir.sh` (tek bir test için adını ekleyin: `bash tests/calistir.sh test_tepki`).
