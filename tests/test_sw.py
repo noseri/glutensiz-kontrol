@@ -55,8 +55,16 @@ async def main():
         shutil.rmtree(KOPYA); shutil.copytree(os.environ['GK_SW_HAM'], KOPYA)
         subprocess.run(['bash', os.path.join(KOK, 'scripts', 'surum.sh'), KOPYA, 'test2'], check=True, capture_output=True)
         await pg.reload(); await pg.wait_for_selector('.grid')
-        await pg.wait_for_function("caches.keys().then(k => k.length === 1 && k[0] === 'gk-test2')", timeout=15000, polling=300)
-        check('yeni sürüm kuruldu, eski önbellek silindi (gk-test2)', True)
+        # Sürüm değişimi bitene dek bekle: yeni service worker etkin, sırada bekleyen yok, eski önbellek silinmiş.
+        # (wait_for_function, söz (Promise) döndüren ifadeyi beklemeden doğru sayar; evaluate ise sözü bekler.
+        #  Değişim sürerken sayfa yeniden açılırsa test aracına bağlı Chrome'da sayfa asılı kalabiliyor.)
+        async def degisim():
+            return await pg.evaluate("""async () => { const k = await caches.keys(), r = await navigator.serviceWorker.getRegistration();
+              return {onbellek: k, etkin: r && r.active && r.active.state, bekleyen: !!(r && (r.installing || r.waiting))}; }""")
+        son = time.time() + 15; g = await degisim()
+        while (g['onbellek'] != ['gk-test2'] or g['etkin'] != 'activated' or g['bekleyen']) and time.time() < son:
+            await pg.wait_for_timeout(200); g = await degisim()
+        check('yeni sürüm kuruldu, eski önbellek silindi (gk-test2)', g == {'onbellek': ['gk-test2'], 'etkin': 'activated', 'bekleyen': False}, g)
         await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(500)
         src = await pg.evaluate("[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)")
         check('sayfa yeni sürümün betikleriyle açıldı', len(src) == 9 and all(x.endswith('?v=test2') for x in src), src)
