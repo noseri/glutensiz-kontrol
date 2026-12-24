@@ -66,6 +66,11 @@ def main():
             dates = [f"{ADLAR.get(k, k)}: {v.get('previous', '?')} → {v['modified']}" for k, v in src.items() if v.get('changed')]
             if dates:
                 body.append('\nSayfası düzenlenen kaynaklar: ' + '; '.join(dates))
+        if s.get('esler'):   # satır listede değişti: elle verilen eş artık kullanılmıyor, ürün "tek listede" görünebilir
+            kind = 'degisiklik'
+            title = title or f"Listelerde değişiklik: {tarih(today)}"
+            body.append(f"\n**Elle eşlenen {len(s['esler'])} satır listede değişti; eşi yeniden okunmalı** (`raw/esler.json`):")
+            body += [f'- {t}' for t in s['esler'][:20]]
     elif action == 'abort':
         kind = 'supheli'
         title = 'Günlük kontrol: şüpheli veri, yayınlanmadı'

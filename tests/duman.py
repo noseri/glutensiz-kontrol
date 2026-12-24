@@ -51,16 +51,36 @@ KURALLAR = r"""(() => {
     return d.firstElementChild;
   };
   const renk = k => (k.className.match(/v-([a-z]+)/) || [])[1], SARI = ['ok', 'sart', 'karisik', 'part', 'one', 'bilgi'];
-  const h = {yesil: [], haric: [], uyari: [], tur: [], cesit: [], cizili: [], chd: [], kayip: [], bicim: [], cesitAdi: [], ncs: 0, ni: 0, n: 0, nh: 0, nu: 0, nt: 0, nc: 0, nb: 0};
+  const h = {yesil: [], haric: [], uyari: [], tur: [], cesit: [], cizili: [], chd: [], kayip: [], bicim: [], cesitAdi: [], etiket: [], oteki: [], tik: [], no: 0, ne: 0, ncs: 0, ni: 0, n: 0, nh: 0, nu: 0, nt: 0, nc: 0, nb: 0};
   // sade okuma: sözcük aynen ya da en çok dört harflik çekim ekiyle ("-lı" eki başka üründür: "çikolatalı gofret" çikolata değil)
   const yazar = (metin, t) => norm(metin).split(' ').some(w => { const n = Math.min(w.length, t.length), k = t.replace(/(si|su|[iu])$/, ''); return w === t || (Math.abs(w.length - k.length) <= 4 && w.startsWith(k.length > 2 ? k.replace(/[kptgbd]$/, '') : k) && !/l[iu]$/.test(w.slice(Math.max(0, k.length - 1))) && !/is$|ek$|ik$/.test(w.slice(k.length))); });
-  const TURLER = ['çikolata', 'bisküvi', 'kek', 'kraker', 'gofret', 'makarna', 'un', 'ekmek', 'süt', 'yoğurt', 'peynir', 'kefir', 'dondurma', 'sos', 'soya sosu', 'salça', 'mayonez', 'puding', 'reçel', 'bal', 'helva', 'lokum', 'sucuk', 'salam', 'sosis', 'jambon', 'kavurma', 'kahve', 'sıcak çikolata', 'kakao', 'cips', 'sakız', 'tahin', 'votka', 'bira', 'meyveli yoğurt'];
+  const TURLER = ['çikolata', 'bisküvi', 'kek', 'kraker', 'gofret', 'makarna', 'un', 'ekmek', 'süt', 'yoğurt', 'peynir', 'kefir', 'dondurma', 'sos', 'soya sosu', 'salça', 'mayonez', 'puding', 'reçel', 'bal', 'helva', 'lokum', 'sucuk', 'salam', 'sosis', 'jambon', 'kavurma', 'kahve', 'sıcak çikolata', 'kakao', 'cips', 'sakız', 'tahin', 'votka', 'bira', 'meyveli yoğurt', 'ayran', 'lor', 'labne', 'kaymak', 'krema', 'tereyağı'];
   const cekirdek = b => (LBY[b] || []).some(l => l.s === 'ist' && l.k === 'ok') && (LBY[b] || []).some(l => l.s === 'ank' && l.k === 'ok');
   const denetle = (k, q, l0) => {   // yeşil ve sarı kartlarda 5, 6 ve 7
     const r = renk(k), yazi = k.querySelector('.vs').textContent;
     if (/altı çizili/.test(yazi) && !k.querySelector('.cond')) h.cizili.push(q);
+    // "İstanbul bu markadan yalnız Peynir yazıyor": öteki listede ekrandaki türde satır varsa bu cümle yanlış olur; o zaman satırın kendisi yazar
+    const tur = [...k.querySelectorAll('.cname')].map(x => x.textContent), alan = (D.cats.find(c => c.n === tur[0]) || {}).d;
+    if (r === 'one' && alan !== 'ilac' && /^Yalnızca (İstanbul|Ankara)/.test(yazi)){
+      const o = /^Yalnızca İst/.test(yazi) ? 'ank' : 'ist', ot = (LBY[l0.b] || []).filter(l => l.s === o && l.k === 'ok' && l.d === alan), ay = ot.some(l => tur.includes(CAT[l.c].n));
+      // öteki liste o türde markayı yalnız "etiketini okuyun" diye yazıyorsa bunu söyler (Falım sakız)
+      const rd = !ay && LBY[l0.b].some(l => l.s === o && l.k === 'read' && tur.includes(CAT[l.c].n)), son = norm(q).split(' ').pop();
+      h.no++;
+      // "özgüllü kaymak": İstanbul bütün süt ürünlerini onaylıyor, Ankara kaymağını yazmıyor
+      if (/ ayrıca yazmıyor; /.test(yazi) ? ot.some(l => l.o || CAT[l.c].tur.h.includes(son)) :
+          /bu türde yalnız/.test(yazi) !== ay || /bu türde markayı onaylamıyor/.test(yazi) !== rd || /bu markadan yalnız/.test(yazi) !== (!ay && !rd && ot.length > 0)) h.oteki.push(q.slice(0, 60) + ' → ' + yazi.slice(0, 160));
+    }
     if (r !== 'ok') return;
     h.nc++;
+    if (alan !== 'ilac'){   // yeşil karttaki her çift tikin dayanağı var: satır iki listede, ya da ekrandaki öyle bir satırın eşi, ya da markanın bütün ununu onaylayan satırın karşılığı
+      const s1 = search(q), K = karar(l0.b, s1.res.get(l0.b), s1.qt), ik = (K.ara || {}).ik, un = norm(q).split(' ').some(w => /^un(u|lari?)?$/.test(w));
+      if (ik && K.goster.some(l => l.k === 'ok' && KAYNAK(l.s) && ik.has(l.i) && l.st !== 'both' && !K.goster.some(o => o.st === 'both' && o.s !== l.s && (o.p || []).includes(l.i))
+        && !(un && (l.p || []).some(i => LN[i].g === 2 && LN[i].c === 'un')))) h.tik.push(q.slice(0, 60));
+      // onay başka başlıktaki geniş bir sözden geliyorsa ("Dost Süt ürünleri" → tereyağı) kart yeşil olmaz; peynir sözü loru ve labneyi kapsar
+      const genel = (e, c) => e.o && e.c !== c && !(e.c === 'peynir' && ['lor', 'labne'].includes(c)), son = norm(q).split(' ').pop();
+      if (K.goster.some(l => l.k === 'ok' && KAYNAK(l.s) && l.st === 'both' && !l.f && (l.p || []).length && l.p.every(i => genel(LN[i], l.c)))
+        || (/ ayrıca yazmıyor; /.test(yazi) && K.goster.some(l => genel(l, son)))) h.tik.push('geniş söz: ' + q.slice(0, 60));
+    }
     const satir = [...k.querySelectorAll('li.li')].filter(x => !x.querySelector('.src.s-chd'));
     if (!/gluten/.test(norm(q)) && !/gluten/.test(norm(BN[l0.b])) && satir.some(x => /(^| )gluten ?(siz|free)( |$)/.test(norm(x.querySelector('.tx').textContent)) && !/(ibaresi|oldugu|urunleri glutensiz)/.test(norm(x.querySelector('.tx').textContent)))) h.cesit.push(q);
   };
@@ -80,9 +100,14 @@ KURALLAR = r"""(() => {
       if (renk(k) !== 'ok') continue;
       const ts = norm(t).split(' ').filter(x => !norm(BN[b]).split(' ').includes(x)), var1 = l => ts.every(x => yazar([l.t.replace(/\([^)]*(hari[çc]|d[ıi][şs][ıi]nda|gluten i[çc]er)[^)]*\)/gi, ' '), (CAT[l.c].n || '').split(/[(,]/)[0], (D.heads[l.h] || '').split('(')[0]].join(' '), x));
       // bir liste ürünü adıyla, öteki markanın o türdeki tümünü sayabilir ("Sek Yoğurt" ↔ "Sek … Meyveli Yoğurtları")
-      const tumu = l => l.g && yazar([l.t, (CAT[l.c].n || '').split(/[(,]/)[0], (D.heads[l.h] || '').split('(')[0]].join(' '), ts[ts.length - 1]);
-      const gm = s => LBY[b].filter(l => l.s === s && l.k === 'ok' && l.d === 'gida'), [gi, ga] = [gm('ist'), gm('ank')];
-      if (!(gi.some(var1) && ga.some(var1)) && !(gi.some(var1) && ga.some(l => tumu(l) || (l.g === 2 && gi.some(o => var1(o) && o.c === l.c)))) && !(ga.some(var1) && gi.some(l => tumu(l) || (l.g === 2 && ga.some(o => var1(o) && o.c === l.c))))) h.tur.push(q);
+      // ya da markanın bütün süt ürünlerini tek sözle onaylayabilir ("Dost Süt ürünleri" ↔ "Dost Peynir")
+      const SUT = 'sut ayran yogurt kefir peynir lor labne kaymak krema tereyagi'.split(' '), son = ts[ts.length - 1];
+      const adi = l => (l.o && ts.length === 1 && SUT.includes(son)) || var1(l), tumu = l => l.g && yazar([l.t, (CAT[l.c].n || '').split(/[(,]/)[0], (D.heads[l.h] || '').split('(')[0]].join(' '), son);
+      const butun = l => (n => n.includes(' ') && (' ' + norm(l.t) + ' ').includes(' ' + n + ' '))(norm((CAT[l.c].n || '').split(/[(,]| ve /)[0]));   // "Fo … Pasta Malzemeleri": kategorinin tümü ("Toz kaymak" da)
+      const gm = s => LBY[b].filter(l => l.s === s && l.k === 'ok' && l.d === 'gida'), G = {ist: gm('ist'), ank: gm('ank')};
+      // biri ürünü adıyla sayar; öteki de ya adıyla, ya markanın o türdeki tümüyle, ya da "tüm markalar serbesttir" notuyla
+      const oteki = (s, o) => G[s].some(l => adi(l) || tumu(l) || ((l.g === 2 || butun(l)) && G[o].some(x => adi(x) && x.c === l.c))) || (ts.length === 1 && LN.some(n => n.s === s && n.k === 'note' && n.af === 1 && CAT[n.c].tur.h.includes(son)));
+      if (!(G.ist.some(adi) && oteki('ank', 'ist')) && !(G.ank.some(adi) && oteki('ist', 'ank'))) h.tur.push(q);
       // üçüncü liste olmadan da yeşil mi?
       const hepsi = LBY[b]; LBY[b] = hepsi.filter(l => l.s !== 'chd'); h.nb++;
       const k2 = kart(q, 'gida', b); LBY[b] = hepsi;
@@ -130,8 +155,10 @@ KURALLAR = r"""(() => {
       if (r === 'ok' && !(kapsar2(i) && kapsar2(a) && adla)) h.cesitAdi.push(q + ' → yeşil');
       if (i.some(tumu) && a.some(tumu) && ['no', 'yok'].includes(r)) h.cesitAdi.push(q + ' → kırmızı');
     }
-    const w = RISK[(b.length * 3 + c.length) % RISK.length], q = ad + ' ' + w + ' ' + tur, r = bak(q);
-    if (ONAY.concat('rd').includes(r) && !LBY[b].some(l => l.k === 'read' || yaz(l, norm(w)))) h.cesitAdi.push(q + ' → ' + r);
+    // "Schar (Tüm ürünleri)": bir liste markanın bütün ürünlerini onaylıyorsa kart "tek listede" der ve bu sözü yazar
+    const w0 = RISK[(b.length * 3 + c.length) % RISK.length], w = norm(w0).startsWith(tur) ? 'gofretli' : w0, q = ad + ' ' + w + ' ' + tur, r = bak(q);   // "ekmekli ekmek" ekmektir
+    const butun = r === 'one' && /diyerek markanın bütün ürünlerini onaylıyor/.test((out.querySelector('article.card .vs') || {}).textContent || '');
+    if (ONAY.concat('rd').includes(r) && !butun && !LBY[b].some(l => l.k === 'read' || yaz(l, norm(w)))) h.cesitAdi.push(q + ' → ' + r);
   }
   // birleşik tür: "Barilla Arrabiata Sos" (makarna sosu) makarnayı onaylamaz: "barilla arrabiata makarna" yeşil olamaz
   for (const l of LN){
@@ -154,6 +181,12 @@ KURALLAR = r"""(() => {
     if (!(CATL[c.id] || []).length) continue;
     const d = document.createElement('div'); d.innerHTML = catView(c.id); const n = catCounts(c.id), yesil = d.querySelectorAll('.brow .chip.c-ok').length;
     if (yesil !== n.both) h.cesitAdi.push('kategori ' + c.n + ': sayfada ' + yesil + ', sayımda ' + n.both);
+    // etiket: "ürünler farklı" iki listenin de o türde yazdığı marka içindir; tek listede olan "Sadece …"dır ve altında öteki listenin ne yazdığı görünür
+    const m = new Map(); CATL[c.id].forEach(l => { if (l.b && l.k === 'ok' && KAYNAK(l.s)) m.set(l.b, (m.get(l.b) || new Set()).add(l.s)); });
+    m.forEach((k, b) => { const s = groupStatus(b, c.id), tek = s === 'ist' || s === 'ank'; h.ne++;
+      if ((s === 'part' && k.size < 2) || (tek && (k.size > 1 || !k.has(s))) || (tek && c.d !== 'ilac' && !otekiListe(b, c.id, LBY[b].filter(l => l.c === c.id)))) h.etiket.push(BN[b] + ' / ' + c.n + ' → ' + s);
+      // aramayla süzülmüş kategoride yalnız bir listenin satırları kalmış olabilir: öteki listede bu türde satır varken "kaydı yok" denmez
+      if (k.size > 1) for (const x of k) if (/kaydı yok/.test(otekiListe(b, c.id, LBY[b].filter(l => l.c === c.id && l.s === x)))) h.etiket.push(BN[b] + ' / ' + c.n + ': ' + x + ' satırlarıyla süzülünce "kaydı yok"'); });
   }
   st.q = ''; st.noAuto = false; st.dom = st.pick = 'gida'; home();
   return h;
@@ -186,6 +219,9 @@ async def main():
         check('onaylı her satır kendi yazısıyla bulunur; "X ürünleri" aramasında da önce X çıkar', not h['kayip'], h['kayip'][:12])
         check(f'yeşil ilaç barkodunun biçimi iki listede de yazıyor ({h["ni"]} barkod)', h['ni'] >= 200 and not h['bicim'], h['bicim'][:12])
         check(f'çeşit adları: yeşil yalnız adı yazıyorsa, bilinmeyen ve unlu çeşit onaysız ({h["ncs"]} arama)', h['ncs'] >= 200 and not h['cesitAdi'], h['cesitAdi'][:12])
+        check(f'kategoride marka etiketi: "ürünler farklı" yalnız iki listenin de yazdığı türde, tek listedekinin altında açıklaması var ({h["ne"]} marka)', h['ne'] >= 1000 and not h['etiket'], h['etiket'][:12])
+        check(f'tek listedeki ürünün kartında öteki listenin ne yazdığı doğru ({h["no"]} kart)', h['no'] >= 300 and not h['oteki'], h['oteki'][:8])
+        check('yeşil karttaki her çift tikin dayanağı var', not h['tik'], h['tik'][:12])
         g = await pg.evaluate(DOGAL_KURAL)
         check('doğal ürün adlarının her biri bulunuyor', not g['kayip'], g['kayip'][:8])
         check(f'marka adı doğal ürün sanılmıyor, aramada yok sayılmıyor ({g["n"]} marka)', len(g['tek']) <= 5 and len(g['iki']) <= 15, (g['tek'][:8], g['iki'][:20]))

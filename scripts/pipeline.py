@@ -24,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # "python3 -I" ile çalışınca da derle/ bulunsun
 from derle.cikti import PIPELINE_VERSION, build, assign_uids, diff_changes  # noqa: E402,F401
+from derle.esles import DUSEN  # noqa: E402,F401
 from derle.metin import clean, norm, compact, fuzzkey, tr_lower, tr_title, stem  # noqa: E402,F401
 
 

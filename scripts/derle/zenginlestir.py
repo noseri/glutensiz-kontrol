@@ -11,8 +11,22 @@ from .sart import ISARET, SUPHE, ZARARSIZ, baslik_kosulu, etiket_kurali, uyari_s
 
 
 # ------------------------------------------------------- zenginleştirme ----
+# listelerdeki yazım hataları: düzeltilmezse aynı ürün iki listede farklı görünür ("Dr. Ekmek Gluensiz Ekmek çeşitleri").
+# Yalnız eşleştirmede kullanılan sadeleştirilmiş metin düzelir; ekranda listenin kendi yazısı kalır.
+YAZIM = [(re.compile(p), d) for p, d in [
+    (r'\bgl(?:uen|ute|ten|utn|uten)siz\b', 'glutensiz'), (r'\borancaorganik\b', 'oranca organik'), (r'\bprinc\b', 'pirinc'),
+    (r'\bchocalate\b', 'chocolate'), (r'\bfongoral\b', 'fungoral'),
+]]
+
+
+def yazim(n):
+    for rx, d in YAZIM:
+        n = rx.sub(d, n)
+    return n
+
+
 def classify(ln):
-    n = norm(ln['text'])
+    n = yazim(norm(ln.get('oz') or ln['text']))
     ln['n'] = n
     nc = ZARARSIZ.sub(' ', n)
     caution = bool(CAUTION_RX.search(nc) or WARN_RX.search(nc) or ISARET.search(nc) or (ln.get('src') != 'chd' and SUPHE.search(nc))) or baslik_kosulu(ln['h'])
@@ -125,8 +139,17 @@ MULTI_FORM = {
     'misir-unu': {'bulguru', 'irmigi', 'irmik', 'bulgur'},
 }
 
+# tür sözünün çekimli hâli de tür sözüdür: "sucukları" = "sucuk"; "sütlü" (li/lu eki) başka bir şey söyler
+_CEKIM = re.compile(r'(?:l[ae]r(?:i(?:n(?:in)?)?)?|s?[iu]|n?[iu]n)$')
+
+
+def cekimli(t, w):
+    return t == w or (len(w) >= 3 and t.startswith(w) and bool(_CEKIM.match(t[len(w):])))
+
+
 def desc_tokens(n, cat, brand, strip_cat=True):
     cw = (family_words(cat) - MULTI_FORM.get(cat, set())) if strip_cat else set()
+    tur = [w for w in cw if len(w) >= 3]
     if brand:
         cw.update(norm(BRAND_NAME.get(brand, '')).split())
         cw.add(brand)
@@ -134,7 +157,7 @@ def desc_tokens(n, cat, brand, strip_cat=True):
     bwords = [w for w in cw if len(w) >= 4]
     out = []
     for t in n.split():
-        if t in GENERIC_WORDS or t in cw or re.match(r'^\d', t) or len(t) < 2:
+        if t in GENERIC_WORDS or t in cw or re.match(r'^\d', t) or len(t) < 2 or any(cekimli(t, w) for w in tur):
             continue
         if brand and any(t.startswith(w) and len(t) - len(w) <= 3 for w in bwords if w in
                          norm(BRAND_NAME.get(brand, '')).split() + [brand]):
@@ -155,7 +178,7 @@ def descriptor(ln, strip_cat=True):
 
 def elements(ln, strip_cat=True):
     """Liste biçimli satırları ürünlere böl: virgül, 've', tire ve tekrar eden marka adı."""
-    t = ln['text']
+    t = ln.get('oz') or ln['text']
     seps = len(re.findall(r'[,;]|\s[–-]\s|–|\s(?:ve|ile)\s', t, flags=re.I))
     bname = norm(BRAND_NAME.get(ln['brand'], '')) or ln['brand'] or ''
     nb = len(re.findall(r'\b' + re.escape(bname) + r'\b', ln['n'])) if bname else 0

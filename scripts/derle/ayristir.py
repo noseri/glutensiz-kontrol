@@ -441,3 +441,35 @@ def split_company_statements(t):
     t = clean(t)
     parts = re.split(r'(?<=[.…])\s+(?=[A-ZÇĞİÖŞÜ][A-ZÇĞİÖŞÜ .\-]{2,}\s*:)', t)
     return [clean(p) for p in parts if clean(p)]
+
+
+# ------------------------------------------------- bir satırda birden çok marka ----
+# "Penguen ve Tat Turşuları": satır her marka için ayrıca yazılır, metin aynı kalır. Ayrılmazsa satır yalnız ilk markanın sayılır ve Ankara'daki
+# "Tat" turşusu tek listede görünür. Üçüncü alan: eşleştirmede okunacak söz (oz), hepsine ortak ya da marka marka; dördüncü: satırın kendi türü,
+# bulunduğu başlıktan farklıysa (SÜTLER başlığındaki "… aromalı sütler").
+COK_MARKA = [
+    (re.compile(r'^penguen ve tat tursulari\b'), ('Penguen', 'Tat'), '{} Turşuları', None),
+    (re.compile(r'^sek eker kido nestle nesquik yorukoglu meyve aromali sutler\b'), ('Sek', 'Eker', 'Kido', 'Nesquik', 'Yörükoğlu'), '{} aromalı sütler', 'aromali-sut'),
+    (re.compile(r'^sek eker kido meyveli yogurtlari\b'), ('Sek', 'Eker', 'Kido'), '{} meyveli yoğurtları', None),
+    (re.compile(r'^tarim kredi sade sutlu kakaolu golf glutensiz ibareliler\b'), ('Tarım Kredi', 'Golf'),
+     {'Tarım Kredi': 'Tarım Kredi Sade, Sütlü, Kakaolu Glutensiz ibareliler', 'Golf': 'Golf Glutensiz ibareliler'}, None),
+    (re.compile(r'^ozmer pastacilik a s limpo fo fumer repo markalari\b'), ('Özmer', 'Fo', 'Limpo', 'Fümer', 'Repo'),
+     '{} Pasta Kaplama Şeker Hamurları, Sıvı ve Jel gıda renklendiricileri, Toz jel, Toz krem şanti, Toz krem patisseri, Toz kaymak', None),
+    # Oranca ithalatçı, Le Pain des Fleurs marka; ikisiyle de aranır
+    (re.compile(r'^oranca organik ve glutensiz le pain des fleurs kestaneli\b'), ('Le Pain des Fleurs', 'Oranca'), '{} Kestaneli Çıtır Kraker/Ekmek', None),
+    (re.compile(r'^osteocare$'), ('Vitabiotics',), 'Vitabiotics Osteocare', None),   # tek marka ama satır markasını yazmıyor
+    # Ankara'nın "üzeri okunarak alınması gerekenler" listesi: İstanbul aynı markaları tek tek yazıyor
+    (re.compile(r'^lipton caylari calve corbalari knorr bulyonlari algida dondurmasi\b'), ('Unilever', 'Lipton', 'Calve', 'Knorr', 'Algida', 'Cornetto', 'Magnum', 'Carte d’Or', 'Fruttare'), '{}', None),
+]
+
+
+def markalari_ayir(lines):
+    out = []
+    for ln in lines:
+        n = norm(ln['text']) if ln['domain'] != 'ilac' and ln['kind'] in (None, 'ok', 'read') else ''
+        k = next((x for x in COK_MARKA if n and x[0].search(n)), None)
+        if not k:
+            out.append(ln)
+            continue
+        out += [dict(ln, ctx=compact(m), force_ctx=True, oz=k[2][m] if isinstance(k[2], dict) else k[2].format(m), cat=k[3] or ln['cat']) for m in k[1]]
+    return out

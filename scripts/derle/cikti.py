@@ -11,23 +11,24 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-from .metin import fuzzkey, norm, stem, tr_title
+from .metin import compact, fuzzkey, norm, stem, tr_title
 from .kategoriler import AYRI, BUGDAYLI, CAT, CAT_WORDS, CAUTION_RX, GENERIC_WORDS, HAMMADDE, SAYAR, TUR, TUR_SOZ, UNLU, UNLU_TUR, WARN_RX
-from .markalar import BRAND_NAME, detect_brand
+from .markalar import ARAMA_ADI, BRAND_NAME, MARKA_NOT, detect_brand
 from .ortak import BY_ID, DESC_NOISE, INVENTORY
-from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
+from .ayristir import markalari_ayir, parse_ank, parse_ist_gida, parse_ist_simple
 from .chd import parse_chd_ilac, parse_chd_list, parse_chd_venues
 from .mekan import GN_SOURCE, assign_numbers, build_venues
 from .yemek import ne_yenir
 from .sart import ISARET, SUPHE, baslik_haric, baslik_kosulu, cesit_disi, etiketi_yok_say, genel_sart, haric, haric_adlar, serbest, uyari_markasi, yalniz_glutensiz
 from .zenginlestir import FLAVOR, FORM, _DESC_SKIP, assign_brand, classify, descriptor, elements, is_generic, strip_urls
-from .esles import brand_display, match_ilac, match_lines, unify_brands
+from .esles import brand_display, genel_soz, kapsayan_soz, match_ilac, match_lines, takma_adlar, tek_un, unify_brands
 
 
 # --------------------------------------------------------------- çıktı ----
-PIPELINE_VERSION = 6   # 4: her satırda kalıcı ürün numarası (u); 5: Çölyak Hastaları Derneği (bilgi) ve çelişki (x);
+PIPELINE_VERSION = 7   # 4: her satırda kalıcı ürün numarası (u); 5: Çölyak Hastaları Derneği (bilgi) ve çelişki (x);
 #                        6: hariç tutulan ürünler (n), "glutensiz" çeşidi (z), etiketteki uyarı geçerli (e), şartlı serbest (af 2),
 #                           satırda yalnız marka adı var (g 2), buğdaylı türde yalnız adı yazan ürün (y, a), kategorinin ürün türü (t)
+#                        7: öteki derneğin "tüm markalar serbesttir" notu (f), birden çok markalı satır her markaya ayrı, elle eşler (raw/esler.json)
 SOURCES = {
     'ist': {'name': 'Çölyakla Yaşam Derneği', 'city': 'İstanbul'},
     'ank': {'name': 'Çölyak Derneği', 'city': 'Ankara'},
@@ -41,14 +42,10 @@ PAGE_TITLES = (('ist_gida', 'ist', 'Glutensiz Gıdalar'), ('ist_ilac', 'ist', 'G
                ('chd_mekan', 'chd', 'Glutensiz Mekânlar'))
 CHD_KEYS = ('chd_gida', 'chd_icecek', 'chd_ilac', 'chd_kafe', 'chd_mekan')
 
-def build(pages, prev=None, onceki=None):
-    lines = []
-    lines += parse_ist_gida(pages['ist_gida'][0])
-    lines += parse_ist_simple(pages['ist_ilac'][0], 'ilac', 'ilac')
-    lines += parse_ist_simple(pages['ist_kozmetik'][0], 'kozmetik', 'sampuan')
-    lines += parse_ist_simple(pages['ist_takviye'][0], 'takviye', 'takviye')
-    ank_lines, extras = parse_ank(pages['ank'][0])
-    lines += ank_lines
+
+def satirlari_isle(lines):
+    """Ayrıştırılmış satırlar → türü, markası, karşı listedeki eşi ve şartı belli satırlar (testler de bunu çağırır)"""
+    lines = markalari_ayir(lines)
     for i, ln in enumerate(lines):
         ln['id'] = i
         classify(ln)
@@ -82,6 +79,29 @@ def build(pages, prev=None, onceki=None):
     match_ilac(lines)
     glutensiz_cesidi(lines)
     genel_sartlar(lines)
+    es_sartlari(lines)
+    return lines
+
+
+def es_sartlari(lines):
+    """Onayı veren satır başka kategorideyse ve şartlıysa şart eşine de yazılır: "İçim Labne" ↔ "İçim Süt Ürünleri Dikkat: (… gluten içeriyor)" (PEYNİR).
+    Onay yalnız başka başlıktaki geniş bir sözden geliyorsa da ürün iki listede ama şartlıdır: "Dost" / TEREYAĞI ↔ "Dost Süt ürünleri" / SÜTLER"""
+    by_id = {ln['id']: ln for ln in lines}
+    for ln in lines:
+        if ln['kind'] == 'ok' and ln.get('st') == 'both' and ln['domain'] != 'ilac' and not ln.get('caution') and ln.get('pair'):
+            es = [by_id[p] for p in ln['pair']]
+            if all(m.get('caution') and not m.get('not_sart') and m['cat'] != ln['cat'] for m in es) or all(genel_soz(m, ln) for m in es):   # kategorinin genel notu (meyve suları) o kategoriyi anlatır
+                ln['es_sart'] = True
+
+
+def build(pages, prev=None, onceki=None):
+    lines = []
+    lines += parse_ist_gida(pages['ist_gida'][0])
+    lines += parse_ist_simple(pages['ist_ilac'][0], 'ilac', 'ilac')
+    lines += parse_ist_simple(pages['ist_kozmetik'][0], 'kozmetik', 'sampuan')
+    lines += parse_ist_simple(pages['ist_takviye'][0], 'takviye', 'takviye')
+    ank_lines, extras = parse_ank(pages['ank'][0])
+    lines = satirlari_isle(lines + ank_lines)
     disp = brand_display(lines)
     lines += add_chd(pages, lines, disp, extras)
 
@@ -131,10 +151,16 @@ def build(pages, prev=None, onceki=None):
             rec['st'] = ln['st']
         if ln.get('pair'):
             rec['p'] = ln['pair']
-        if ln.get('generic'):
+        if ln.get('serbest') is not None:
+            rec['f'] = ln['serbest']   # öteki dernek bu türde bütün markaları serbest sayıyor: onayı veren not satırı
+        if ln['src'] != 'chd' and ln['kind'] == 'ok' and ln.get('brand') and kapsayan_soz(ln):
+            rec['o'] = 1           # "Dost Süt ürünleri", "Dalgıçlar Tüm ürünleri": markanın bütün sade süt ürünleri
+        if ln.get('generic') and not tek_un(ln):
             rec['g'] = 2 if yalniz_marka(ln) else 1   # 2: satırda ürün adı yok; başlığın saydığı bütün türleri onaylar
         if ln.get('caution'):
             rec['w'] = 1
+        if ln.get('es_sart'):
+            rec['w'] = rec['r'] = 1   # şart öteki listenin satırında: "İçim Labne" ↔ "İçim Süt Ürünleri Dikkat: (… Büyüme Küpü gluten içeriyor)"
         if ln.get('not_sart'):
             rec['q'] = 1           # şart kategorinin notunda yazıyor ("ambalaj üzerini okuyunuz"), satırda değil
         if ln.get('gz'):
@@ -173,13 +199,15 @@ def build(pages, prev=None, onceki=None):
         'generated': datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).isoformat(
             timespec='minutes'),
         'sources': srcs,
-        'cats': [dict({'id': c['id'], 'n': c['name'], 'd': c['domain']}, **({'t': TUR[c['id']]} if c['id'] in TUR else {}),
+        'cats': [dict({'id': c['id'], 'n': c['name'], 'd': c['domain'], 'f': c['family']}, **({'t': TUR[c['id']]} if c['id'] in TUR else {}),
                       **({'y': AYRI[c['id']]} if c['id'] in AYRI else {}), **({'s': SAYAR[c['id']]} if c['id'] in SAYAR else {}))
                  for c in CAT.values()],
         'tur': TUR_SOZ,
         'unlu': UNLU_TUR,
         'ham': HAMMADDE,
         'brands': {b: disp.get(b, b) + (' (' + KISA_AD[b] + ')' if b in KISA_AD else '') for b in sorted(used_brands)},
+        'marka_not': {compact(ad): n for ad, n in MARKA_NOT.items() if compact(ad) in used_brands},
+        'takma': dict(takma_adlar(lines), **{ad: compact(m) for ad, m in ARAMA_ADI.items() if any(ln.get('brand') == compact(m) for ln in lines)}),
         'heads': heads,
         'lines': out_lines,
         'groups': sorted(groups.values(), key=lambda g: (g['b'], g['c'])),
@@ -283,7 +311,8 @@ def yalniz_marka(ln):
 
 def unlu_urun(ln):
     """Markanın tümünü değil belirli bir ürününü sayan satır ve ürün sıradan hâliyle buğdaylı (bisküvi, kek, makarna, un …)"""
-    return not ln.get('generic') and (ln['cat'] in BUGDAYLI - {'atistirmalik'} or
+    # Starbucks satırındaki kek, "tüm içecekler" sözünü daraltmaz
+    return not ln.get('generic') and 'iceceklerden' not in ln['n'].split() and (ln['cat'] in BUGDAYLI - {'atistirmalik'} or
                                       any(UNLU.match(w) for w in ln['n'].split() if ln['cat'] == 'atistirmalik' or not re.match(r'un(?:u|lar\w*)?$', w)))
 
 

@@ -2,7 +2,7 @@
 // Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- veri
 function useData(d){
-  D = d; CAT = {}; BNORM = {}; LBY = {}; GRP = {}; GBY = {}; CATL = {}; PB = new Set();
+  D = d; CAT = {}; BNORM = {}; LBY = {}; GRP = {}; GBY = {}; CATL = {}; PB = new Set(); delete D._ms; delete D._hb;
   SOZLUK = new Map(); TURC = new Map(); GOVDE = new Map();
   D.cats.forEach(c => {
     CAT[c.id] = c; c.nn = norm(c.n);

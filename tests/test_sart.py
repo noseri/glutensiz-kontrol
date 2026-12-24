@@ -26,7 +26,7 @@ for t, bek in [
     ('Mevlana şekerleri glutensiz.Hurma şekerleri(gluten içerir)', ['Hurma şekerleri']),
     ('Sade, Bademli serbest (Serbest olmayanlar) Çikolatalılar, Kakaolular ve Karamelliler.', ['Çikolatalılar', 'Kakaolular', 'Karamelliler']),
     ('VIP Soğuk kahve chocolate mocha serbest. Latte serbest değil.', ['Latte']),
-    ('Altınkılıç Kefir(Sadece kayısı keten tohumlu kefirli yoğurtta gluten var.)', ['kayısı keten tohumlu kefirli']),
+    ('Altınkılıç Kefir(Sadece kayısı keten tohumlu kefirli yoğurtta gluten var.)', ['kayısı keten tohumlu kefirli yoğurt']),
     ('Bağdat Baharat(Karışım Olmayanlar)', ['Karışım']),
     ('DONDURMACI AMCA DONDURMALARI hepsi serbest Donsa yasak', ['Donsa']),
     # aynı şartın başka yazımları: dernek cümleyi değiştirirse ürün onaylı görünmesin

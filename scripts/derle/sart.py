@@ -77,7 +77,7 @@ def _cumleler(text):
 ELLE = [
     (re.compile(r'^sutas urunleri biskuvili buyumix\b.*\bdisindaki urunler gluten icermiyor'),
      ('biskuvili buyumix', 'biskuvili taze peynir', 'biskuvili uht sut', 'kremsimit', 'susamli cubuklu eritme peynir')),
-    (re.compile(r'^altinkilic kefir sadece kayisi keten tohumlu\b'), ('kayisi keten tohumlu kefirli',)),
+    (re.compile(r'^altinkilic kefir sadece kayisi keten tohumlu\b'), ('kayisi keten tohumlu kefirli yogurt',)),
     (re.compile(r'^dostino ak gida uretimi bebe biskuvililer haric'), ('bebe biskuvililer',)),
     (re.compile(r'^nuri toplar sade kahveleri glutensizdir dikkat sutlu\b'), ('sutlu kahveleri',)),
     (re.compile(r'^akdo dondurmalari gluten iceren urunlerimiz 1 oreolu\b.*\bbunlarin disindakiler gluten icermez'),
@@ -105,7 +105,8 @@ def haric_adlar(text):
     text = unicodedata.normalize('NFC', text)
     s, out = _sade(text), []
     for ad in haric(text):
-        m = re.search(r'\b' + r'\W+'.join(map(re.escape, ad.split())) + r'\b', s)
+        kalip = r'\b' + r'\W+'.join(map(re.escape, ad.split()))
+        m = re.search(kalip + r'\b', s) or (' ' in ad and re.search(kalip, s))   # "… kefirli yoğurtta gluten var" → "… kefirli yoğurt"
         out.append(text[m.start():m.end()] if m else ad)
     return out
 
@@ -196,6 +197,7 @@ def yalniz_glutensiz(text, marka=''):
     if 'gluten' in marka:
         return False
     s = re.sub(r'\b(?:www\.)?\S+\.(?:com|net|org)\S*', ' ', _sade(unicodedata.normalize('NFC', text)))
+    s = re.sub(r'\byiyeceklerden ise gluten\S*', ' ', s)   # Starbucks: içeceklerin tümü onaylı, "glutensiz" yalnız keki içindir
     for m in _CESIT.finditer(s):
         # "… sadece bu iki sosu glutensiz.) diğerlerini tüketmeyiniz" yüklemdir; "Mısır Unu Glutensiz" çeşittir
         yuklem = m.group(2) and re.search(r'[iu]$', m.group(1) or '') and re.search(r'[a-z]', s[m.end():])

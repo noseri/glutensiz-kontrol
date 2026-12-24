@@ -27,8 +27,7 @@ BRANDS = [
     ('Ege Glutensiz', ['ege glutensiz', 'ege']),
     ('Ali Kasap', ['ege fermente', 'ege ali kasap', 'ali kasap']),
     ('Green Dream', ['green dream']),
-    ('Crunch Wavy', ['crunch wavy']),
-    ('Crunch Stick', ['crunch stick']),
+    ('Cipsaş', ['cipsas', 'crunch wavy', 'crunch stick']),   # Crunch Wavy ve Crunch Stick, Cipsaş'ın nohut cipsleri
     ('Poco Loco', ['poco loco', 'poco loko']),
     ('Rocky Rice', ['rocky rice']),
     ('Thin Think', ['thin think']),
@@ -38,6 +37,7 @@ BRANDS = [
     ('Trakya Çiftliği', ['trakya ciftligi']),
     ('Tire Süt', ['tire sut']),
     ('Saklı Cennet', ['sakli cennet']),
+    ('Madalı-Umay', ['madali umay', 'madali']),
     ('Ton Ton', ['ton ton']),
     ('Kaptan Memo', ['kaptan memo']),
     ('Bolulu Hasan Usta', ['bolulu hasan usta', 'bolulu hasan ustada', 'bolulu']),
@@ -95,7 +95,6 @@ BRANDS = [
     ('Polmak Gold', ['polmak gold', 'gold']),
     ('Back Home', ['back home', 'backhome', 'bake home']),
     ('Nature’s', ['natures']),
-    ('Good Cops', ['good cops', 'goodcops']),
     ('Herbalife', ['herbalife', 'herbal life']),
     ('MF Foods', ['mf foods']),
     ('Tomru Foods', ['tomru foods']),
@@ -137,7 +136,8 @@ BRANDS = [
     ('Chocolat Stella', ['chocolat stella']),
     ('Kinder', ['kinder']),
     ('Coca-Cola', ['coca cola']),
-    ('Lipton', ['lipton ice tea', 'lipton']),
+    ('Lipton', ['lipton ice tea', 'lipton']), ('Knorr', ['knorr']), ('Calve', ['calve']), ('Magnum', ['magnum']), ('Cornetto', ['cornetto']), ('Rama', ['rama']),
+    ('Dost', ['dost', 'dost ak gida', 'dost akgida']), ('Daphne', ['daphne', 'daphne ak gida']),   # Ak Gıda üretici firmadır, ürün adı değil
     ('Didi', ['didi ice tea', 'didi icetea', 'didi']),
     ('Unilever Food Solutions', ['unilever food solutions', 'unileverfoodsolutions']),
     ('Bez-Gluten', ['bezgluten', 'bez gluten']),
@@ -202,7 +202,39 @@ BRANDS = [
     ('Meyveli Tatlı Kinoa', ['meyveli tatli kinoa']),
     ('Unilever', ['unilever']),
     ('Oranca', ['oranca']),
+    ('Kido', ['kido']), ('Özmer', ['ozmer']), ('Limpo', ['limpo']), ('Fümer', ['fumer']), ('Repo', ['repo']),
+    ('Kaya Çiftliği', []), ('Gelibolu Organik', []), ('Mat Doğal', []),
+    # iki listede ya da aynı listenin iki yerinde farklı yazılmış adlar
+    # Ankara'nın tereyağı listesindeki "Orsat" birleştirilmedi: Otat (Samsun) da, tereyağı satan Ortat (Aksaray) da olabilir
+    ('Hünnap', ['hunnap', 'good cops', 'goodcops', 'hunnap goodcops']),   # Good Cops, Hünnap'ın kahvaltılık gevreği
+    ('Herbaland', ['herbaland', 'herbeland', 'gnc herbaland']),
+    ('Seyidoğlu', ['seyidoglu', 'seyitoglu']),
+    ('Gülsan', ['gulsan', 'gulsan gida']),
+    ('Loreal', ['loreal', 'loreas']),
+    ('Elmataş', ['elmatas', 'citir elma']),
+    ('Nut Master', ['nut master', 'nut maste']),
+    ('Jacobs', ['jacobs nescafe']),
+    # ilk sözcüğü tek başına marka sanılan adlar
+    ('Chex', ['chex', 'cinnamon chex']),
+    ('Ayla’dan Tatlar', ['ayla tatlar']),
+    ('Farmer’s Snack', ['farmers snack']),
+    ('Dr. Paste', ['dr paste', 'paste seker hamuru']),
+    ('Ayaş Tunç', ['ayas tunc']),
+    ('Easy Fishoil', ['easy fishoil']),
+    # adı başka bir markanınkiyle aynı sözcükle başlayan ayrı firmalar
+    ('Yayla Türk', ['yayla turk']),       # et ürünleri; makarna ve bakliyat markası Yayla değil
+    ('İpek Değirmen', ['ipek degirmen']),
+    ('Karfarma', ['karfarma']),
 ]
+# iki ayrı adın aynı marka sayılmasının dayanağı: satırında marka adı geçmeyen kartta gösterilir
+MARKA_NOT = {
+    'Cipsaş': 'Crunch Wavy ve Crunch Stick, Cipsaş’ın nohut cipsleridir.',
+    'Hünnap': 'Good Cops, Hünnap’ın kahvaltılık gevreğidir; Ankara “Hünnap Goodcops” diye yazıyor.',
+    'Polmak Gold': 'Ankara bu markanın bazı ürünlerini yalnız “Gold” diye yazıyor.',
+    'Güzel Gıda': 'Güzel Gıda ile Güzel Ada Gıda aynı firmadır.',
+}
+# listede yazmayan ama aramada kullanılan kısa ad (data.json: takma)
+ARAMA_ADI = {'Mehmet Efendi': 'Kurukahveci Mehmet Efendi', 'Güzel Ada Gıda': 'Güzel Gıda', 'Arolez Fiero': 'Fiero'}
 _BRAND_ALIAS = {}
 BRAND_NAME = {}
 for disp, variants in BRANDS:
@@ -237,6 +269,7 @@ toz granul sivi kati hazir tum cesitleri karisik karisim tahilli tam yarim yagli
 kesme kup kase kutu paket tek cift agiz dogal bebek tel sube subeler gun raki votka cin bira
 dondurmasi sicak kahvaltilik medikal uzerinde urunlerin
 pirinc nisasta karabugday kestane keciboynuzu hindistan chia kinoa teff yulaf amarant sorgum galeta
+citir filtre gliserin karbonat
 tavuk hindi dana pilic et fume jambon kavurma salam sosis sucuk pastirma doner kofte harci
 icecek icecegi icecekleri meyve suyu sulari limonata gazoz soda maden
 '''.split())

@@ -294,12 +294,12 @@ function infoBlocks(){
     '<details class="fold"><summary>Nasıl çalışır?</summary><div class="fbody">' +
       '<p>Sayfa iki derneğin listesini satır satır okur, her satırın markasını ve kategorisini bulur, sonra diğer listede aynı markanın aynı ürününü arar.</p>' +
       '<p><span class="kbd">ÇHD</span>: üçüncü liste, Çölyak Hastaları Derneği (İstanbul). Bilgi içindir: satırları kartlarda gri “bilgi” işaretiyle, iki derneğin satırlarının altında görünür ve yeşil/sarı kararı değiştirmez; yalnızca bu listede olan ürün gri “bilgi” kartıyla gösterilir. Tek istisna: bu dernek bir ürün için açıkça “gluten içerir” diyorsa, iki listedeki aynı ürünün yanında kırmızı üçgen çıkar ve kart “Dernekler çelişiyor” der.</p>' +
-      '<p><b>Kartın rengi aradığınız ürüne göre çıkar.</b> Kart, yalnızca aradığınız ürünü iki liste de adıyla (ya da “X’in tüm ürünleri” diyerek) onaylıyorsa ve onayın şartı yoksa yeşildir. Markanın başka bir ürününün onaylı olması yetmez. Bir dernek aradığınız ürünü açıkça hariç tutuyorsa (“krem peynir hariç”) ya da gluten uyarısı veriyorsa kart kırmızıdır.</p>' +
+      '<p><b>Kartın rengi aradığınız ürüne göre çıkar.</b> Kart, yalnızca aradığınız ürünü iki liste de onaylıyorsa ve onayın şartı yoksa yeşildir. Dernek ürünün adını yazabilir, o başlıkta markanın tümünü sayabilir ya da o türde bütün markalara izin verebilir. Markanın başka bir ürününün onaylı olması yetmez. Onay başka başlıktaki genel bir sözden geliyorsa (“Dost Süt ürünleri” yazıyor, tereyağı ayrıca yazmıyor) kart sarıdır: “İki listede, şartlı”. Bir dernek aradığınız ürünü açıkça hariç tutuyorsa (“krem peynir hariç”) ya da gluten uyarısı veriyorsa kart kırmızıdır.</p>' +
       '<p><b>Buğdaylı olabilen türlerde daha sıkıdır.</b> Un, ekmek, bisküvi, makarna, bira gibi ürünlerde liste yalnız “glutensiz” yazan çeşidi onaylıyorsa kart sarıdır: “Yalnız paketinde glutensiz yazan çeşidi”. Liste tek bir ürünü adıyla onaylıyorsa markanın öteki ürünleri onaylı sayılmaz.</p>' +
-      '<p><b>Çeşidin adı listede yoksa</b> (“eker süzme yoğurt”) ama dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır: “Çeşidin adı listede yazmıyor”, paketi okuyarak alın. Dernek o türde bütün markalara izin veriyorsa (maden suyu, tereyağı) o not gösterilir.</p>' +
+      '<p><b>Çeşidin adı listede yoksa</b> (“eker süzme yoğurt”) ama dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır: “Çeşidin adı listede yazmıyor”, paketi okuyarak alın. Listedeki ürün aradığınızdan darsa (“barilla sos” aradınız, listede yalnız üç sosu yazıyor) kart yine sarıdır: “yalnız adı yazan ürün”. Dernek o türde bütün markalara izin veriyorsa (maden suyu, tereyağı) o not gösterilir.</p>' +
       '<p><b>Doğal ürünler</b> (biftek, ıspanak, mercimek …) marka taşımadığı için listelerde aranmaz. Cevap yine derneklerindir: beslenme sayfalarında neyi serbest, neyi yasak saydıkları, kendi sözleriyle kartta yazar. “Dikkatle” diyen ürünün kendisi glutensizdir; ama un, kaplama ya da harç katılmış ya da tarlada, değirmende buğday karışmış olabilir.</p>' +
       '<p><b>Mekânda “Ne yenir” satırı</b> mekânın menüsünden, belediyeden, derneğin listesinden ya da haberden gelir; altında kimin, ne zaman söylediği yazar. İki yıldan eskiyse “eski bilgi” der, hiçbir yerde yazmıyorsa “arayıp sorun” der.</p>' +
-      '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı. <span class="kbd">Kırmızı daire</span>: satır aradığınız ürünü hariç tutuyor.</p>' +
+      '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var; dernek o türde bütün markalara izin veriyorsa da çıkar. <span class="kbd">Sarı çizgi</span>: diğer liste bu türde markanın yalnız başka ürününü yazıyor. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı. <span class="kbd">Kırmızı daire</span>: satır aradığınız ürünü hariç tutuyor.</p>' +
       '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her gün kontrol edilir; son kontrol bir haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
       (KIS() ? '<p><span class="kbd">Mavi yer imi</span>: “Bizim listemiz”, yani sizin eklediğiniz ürünler. Dernek onayı değildir ve yeşil/sarı/kırmızı kararı değiştirmez. Kimin eklediğini telefondaki ekleme şifresi, tarihi sunucunun saati belirler; kayıt sonradan değiştirilemez. Listeden çıkarılan ürünler “Geçmiş” bölümünde kimin, ne zaman çıkardığıyla birlikte kalır. Elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar; paketi okuyup “Kontrol ettim”e dokunduğunuzda kimin, ne zaman kontrol ettiği yazılır.</p>' : '') +
       (KIS() ? '<p><span class="kbd">Tepkiler</span>: bir ürün satırına dokunarak beğendim, beğenmedim ya da favori diyebilirsiniz; satırda baş harflerle görünür, ana sayfada “Tepkilerimiz” altında toplanır; “İkimiz de” ikinizin de beğendiklerini gösterir. Tat bilgisi güvenlik kararını değiştirmez.</p><p><span class="kbd">Bize dokundu</span>: listede olsa bile rahatsızlık yapan ürün için tarih, ne olduğu, olası neden (çapraz bulaşma mı, gluten dışı bir şey mi ağır geldi) ve paket bilgisiyle (parti no, son kullanma tarihi, üretici) kayıt tutulur; ürünün ve markanın yanında ikinizde de uyarı olarak görünür. Kendi kaydınızı silebilirsiniz.</p><p>Bu bölümler yalnızca şifresi girilmiş telefonlarda görünür; herkese açık sayfada ve depoda yer almaz.</p>' : '') +
@@ -314,6 +314,7 @@ function results(q){
   if (st.dom === 'mekan') return venueResults(q);
   st.sonucsuz = null;   // hiçbir yerde sonucu olmayan arama (en altta işaretlenir) son aramalara yazılmaz
   if (st.dom === 'gida') q = DOGAL_ADI[norm(q)] || q;
+  if (st.dom !== 'ilac') q = asilAdla(q, true) || q;
   let r = search(q);
   if (!r) return home();
   let h = '', dg = dogalBul(q);   // doğal ürün mü: "biftek", "mercimek"
@@ -343,11 +344,28 @@ function results(q){
     q = r.qt.filter(t => !MIKTAR.test(t)).map(t => yazildigi([t])).join(' ');   // "pınar süt 1 lt": ambalajın boyu listede yazmaz
     r = search(q);
   }
+  if (!r.brands.length && !r.cats.length && !dg){   // "seyitoğlu tereyağı": listede öteki yazılışıyla
+    const a = asilAdla(q); if (a) r = search(a) || r;
+    if (a && !r.brands.length && !r.cats.length){ q = a; r = search(q) || r; }
+    const m = !r.brands.length && !r.cats.length && bitisikMarka(q); if (m){ q = m; r = search(q) || r; }   // "murat bey tereyağı"
+  }
   if (!r.brands.length && !r.cats.length && st.dom !== 'ilac' && !dg){   // doğal üründe marka aranmaz: "kuzu eti" Eti değildir
     const g = search(q, true);
     // "karides eti", "düve eti": sondaki "eti" marka değildir ("burçak eti"nde markadır)
     if (/ eti$/.test(r.qn) && (dogalIcinde(r.qn.slice(0, -4)).length || /^(?:duve|tavsan|domuz|geyik|deve ?kusu|kurban)/.test(r.qn))) g.brands = g.brands.filter(b => b !== 'eti');
     if (g.brands.length && !(serbestNotu(r.qt) && g.brands.every(b => karar(b, g.res.get(b), g.qt).v === 'yok'))) r = g;
+  }
+  // "arpacı süt": İstanbul'daki "Arpacı Süt Ürünleri … Beyaz Peynir" süt değildir; Ankara'nın bütün sütler için notu gösterilir
+  if (r.brands.length && !r.cats.length && !dg && serbestNotu(r.qt) && r.brands.every(b => karar(b, r.res.get(b), r.qt).v === 'yok')) r.brands = [];
+  // yazılan marka sonuçlarda yoksa eklenir ve başa gelir: "tat helva" (listedeki helva Tatlıcı'nın), "danone sade yoğurt" (listedeki Activia).
+  // Ama yazılan ad bulunan ürünün kendi adındaysa aranan odur, o markada bu tür yoksa eklenmez: "stevia çikolata" → "Aroha Stevia Sütlü Çikolata"
+  const yazili = b => markaAdlari(b).filter(ad => (' ' + r.qn + ' ').includes(' ' + ad.join(' ') + ' '));
+  if (st.dom === 'gida' && !dg && r.brands.length && !r.brands.some(b => yazili(b).length)){
+    const g = search(q, true), aday = g.brands.filter(b => !r.brands.includes(b) && yazili(b).length);
+    const adinda = b => { const ls = r.res.get(b).filter(l => KAYNAK(l.s)), sz = markaSoz(b).concat(ls.flatMap(l => norm(l.t.replace(/\([^)]*\)/g, ' ')).split(' ')));
+      return ls.length > 0 && aday.some(y => yazili(y).some(ad => ad.every(w => sz.includes(w)))); };
+    const one = r.brands.filter(adinda), yeni = aday.filter(y => !one.length || karar(y, g.res.get(y), r.qt).v !== 'yok');
+    yeni.forEach(b => r.res.set(b, g.res.get(b))); r.brands = one.concat(yeni, r.brands.filter(b => !one.includes(b)));
   }
   // bizim listemizdeki eşleşmeler (tüm sekmelerde)
   const us = searchUs(q);
@@ -385,7 +403,7 @@ function results(q){
       h += '<div class="sec" role="heading" aria-level="2"><span>Ürün adında geçenler</span><span>' + rest.length + '</span></div><div class="card">' +
         rest.slice(0, 40).map(b => {
           const ls = r.res.get(b), s0 = markaDurumu(b, ls, r.qt);
-          return '<button class="brow" data-q="' + esc(BN[b] || b) + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(ls.map(l => l.t).join(' · ')) + '</span></span>' + chip(s0) + '</button>';
+          return '<button class="brow" data-q="' + esc(BN[b] || b) + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span>' + onizle(b, ls) + '</span>' + chip(s0) + '</button>';
         }).join('') + '</div>';
     }
   }
@@ -448,6 +466,36 @@ function results(q){
   if (!(none && !us.length && !other.length)) h += addLine;  // boş sonuçta ekleme düğmesi zaten kırmızı kartın içinde (mekân aramasında hiç gerekmez)
   out.innerHTML = h;
 }
+// kapalı satırda aynı ürün bir kez yazar: "Kaanlar Tereyaği · Kaanlar Tereyağı" → "Kaanlar Tereyağı"; yalnız marka adını yineleyen satır gösterilmez
+function onizle(b, ls){
+  const tr = t => (t.match(/[çğıöşüÇĞİÖŞÜ]/g) || []).length, m = new Map();
+  ls.forEach(l => { const k = norm(l.t), t = l.t.trim().replace(/[\s.,;:]+$/, ''); if (!m.has(k) || tr(t) > tr(m.get(k))) m.set(k, t); });
+  const a = [...m].filter(([k]) => k !== BNORM[b]).map(x => x[1]);
+  return a.length ? '<span class="pv">' + esc(a.join(' · ')) + '</span>' : '';
+}
+// açılan markanın altında: öteki liste ne diyor? Eşi başka başlıktaysa o satır, onay "tüm markalar serbesttir" notundan geliyorsa not,
+// öteki listede hiç yoksa markanın orada hangi türleriyle geçtiği yazar; böylece kararın dayanağı hep ekrandadır
+function otekiListe(b, id, lst){
+  const ok = okL0(lst), gor = new Set(lst.map(l => l.i)), es = [];
+  ok.filter(l => l.st === 'both').forEach(l => { if (!esleri(l).some(e => gor.has(e.i))) esleri(l).slice(0, 3).forEach(e => { gor.add(e.i); es.push(e); }); });
+  const nt = benzersiz(ok.filter(l => l.f && l.st === 'both').map(l => l.f)).map(i => LN[i]).filter(Boolean), kim = benzersiz(ok.map(l => l.s));
+  if (es.length) return '<ul class="ls">' + es.map(l => lineRow(l, [])).join('') + '</ul><p class="xc">' + (es.every(e => genelSoz(e, id)) ? 'Öteki liste bu ürünü adıyla yazmıyor; onay bu genel sözden geliyor: paketi okuyarak alın.' : 'Öteki listede başka bir başlık altında yazıyor.') + '</p>';
+  if (nt.length) return nt.map(n => '<div class="note af"><span class="src">' + SRC[n.s] + '</span>' + decorate(n.t) + '</div>').join('') + '<p class="xc">' + SRCN[nt[0].s] + ' markanın adını yazmıyor ama bu türde bütün markaları ' + (nt[0].af === 1 ? '' : 'bu şartla ') + 'serbest sayıyor.' + (nt[0].af === 1 && ok.some(l => l.f && l.w) ? ' Ama bu marka için ayrıca “etiketini okuyun” diyor.' : '') + '</p>';
+  // satırın bir kısmı öteki listede başka başlıkta: "Kale Pestil Köme, Cevizli … Pestil Tatlısı" ↔ PESTİL VE KÖME başlığındaki "Kale"
+  const kis = benzersiz(ok.filter(l => l.st === 'part' && PB.has(l.i)).flatMap(l => esleri(l).filter(e => e.st === 'both' && (e.p || []).includes(l.i) && !gor.has(e.i))));
+  if (kis.length) return '<ul class="ls">' + kis.slice(0, 3).map(l => lineRow(l, [])).join('') + '</ul><p class="xc">Öteki liste bu satırın yalnız <b>bir kısmını</b> ya da benzerini, başka bir başlıkta yazıyor: iki satırı karşılaştırın.</p>';
+  if (kim.length !== 1 || CAT[id].d === 'ilac' || ok.some(l => l.st === 'both')) return '';   // ilaçta "marka" ilacın adıdır: öteki listede benzer adla geçebilir
+  const o = kim[0] === 'ist' ? 'ank' : 'ist', ne = otekindeNe(b, o, [id]), ote = (LBY[b] || []).filter(l => l.s === o);
+  // öteki liste bu türde markayı yazıyor ama onaylamıyor (Elit çikolata: Ankara "etiketine dikkat edin"): "kaydı yok" yanlış olur
+  if (ote.some(l => l.c === id && l.k === 'warn')) return '';   // uyarı satırı zaten yukarıda
+  if (ote.some(l => l.c === id && (l.k === 'ok' || l.k === 'read'))) return '<p class="xc">' + ne.trim() + '</p>';   // aramayla süzülen kategori: öteki listede bu türün başka ürünü var
+  // ürün öteki listede başka başlıktaki bir satırın içinde ya da başka bir markanın satırında geçiyor: "kaydı yok" yanlış olur
+  const tw = CAT[id].tur.q.concat(CAT[id].tur.h), ic = tw.length ? ote.find(l => l.k === 'ok' && tw.every(t => kendi(l).some(w => ayni(w, t)))) : null, ad = BNORM[b] || '',
+    bas = !ote.length && ad.length > 4 ? LN.find(l => l.s === o && l.c === id && l.k === 'ok' && l.b && l.b !== b && (' ' + norm(l.t) + ' ').includes(' ' + ad + ' ')) : null, gec = ic || bas;   // aynı türde: "Nefes" makarnası Mentos "Nefes Tazeleyici" değildir
+  if (gec) return '<ul class="ls">' + lineRow(gec, []) + '</ul><p class="xc">' + SRCN[o] + (bas ? ' bu markayı ayrıca yazmıyor; adı ' + esc(BN[bas.b] || bas.b) + ' markasının bu satırında geçiyor.' : ' bu türü ayrı bir başlıkta yazmıyor; yalnız bu satırda geçiyor.') + ' Ürün aynı mı, paketten bakın.</p>';
+  return '<p class="xc">' + SRCN[o] + ' listesinde bu markanın ' + (ote.length ? esc(CAT[id].n.split(' (')[0]) + ' kaydı yok.' : 'hiç kaydı yok.') + ne +
+    (!ne && ote.some(l => l.k === 'read') ? ' ' + SRCN[o] + ' bu marka için “etiketini okuyun” diyor.' : '') + '</p>';
+}
 // toks: kategoriye aramadan gelindiyse aranan sözcükler. Birden çok türü toplayan kategoride ("Soslar (soya sosu dahil)",
 // "Jambon, kavurma, füme et") yalnız aranan türü yazan markalar gösterilir; kalanı "Tümünü göster" ile açılır.
 function catView(id, fromSearch, toks){
@@ -457,13 +505,13 @@ function catView(id, fromSearch, toks){
   const tw = c.tur.q.concat(c.tur.h, c.tur.a), suz = P.length > 0 && c.d !== 'ilac' && !(c.tur.h.length && P.every(t => tokMatch(t, tw)));
   const bs = new Map(), hepsi = new Set();
   ls.forEach(l => { if (!l.b || l.k === 'note') return; hepsi.add(l.b); if (suz && !bag(l, P)) return; if (!bs.has(l.b)) bs.set(l.b, []); bs.get(l.b).push(l); });
-  const sec = {cf:[], dk:[], both:[], gz:[], sart:[], mixed:[], part:[], ist:[], ank:[], read:[], chd:[], warn:[]};
+  const sec = {cf:[], dk:[], both:[], gz:[], yz:[], sart:[], mixed:[], part:[], ist:[], ank:[], read:[], chd:[], warn:[]};
   bs.forEach((lst, b) => sec[lst.length === (LBY[b] || []).filter(l => l.c === id && l.k !== 'note').length ? groupStatus(b, id) : durum(lst)].push(b));   // süzülmemişse ana sayfadaki sayılarla aynı kural
   for (const k in sec) sec[k].sort((a, b) => (BN[a] || a).localeCompare(BN[b] || b, 'tr'));
   const notes = ls.filter(l => l.k === 'note');
   const n = Object.fromEntries(Object.entries(sec).map(([k, a]) => [k, a.length]));
   let h = (fromSearch ? '' : '<button class="back" data-back="1">' + ICON.back + (history.state && history.state.gk === 'kat' && history.state.q ? 'Aramaya dön' : 'Tüm kategoriler') + '</button>') +
-    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.cf, 'marka çelişkili'], [n.dk, 'markanın bazı ürünleri glutenli'], [n.both, 'marka iki listede'], [n.gz, 'marka iki listede, yalnız “glutensiz” çeşidi'], [n.sart, 'marka iki listede, şartlı'], [n.mixed, 'marka karışık'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara'], [n.chd, 'yalnız Çölyak Hastaları (bilgi)']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
+    '<h2>' + esc(c.n) + '</h2>' + (() => { const ps = [[n.cf, 'marka çelişkili'], [n.dk, 'markanın bazı ürünleri glutenli'], [n.both, 'marka iki listede'], [n.gz, 'marka iki listede, yalnız “glutensiz” çeşidi'], [n.yz, 'marka iki listede, yalnız adı yazan ürünleri'], [n.sart, 'marka iki listede, şartlı'], [n.mixed, 'marka karışık'], [n.part, 'marka iki listede ama ürünler farklı'], [n.ist, 'sadece İstanbul'], [n.ank, 'sadece Ankara'], [n.chd, 'yalnız Çölyak Hastaları (bilgi)']].filter(x => x[0]).map(x => x[0] + ' ' + x[1]); return ps.length ? '<p class="small">' + ps.join(' · ') + '</p>' : ''; })();
   if (notes.length) h += notes.filter(nn => KAYNAK(nn.s)).concat(notes.filter(nn => !KAYNAK(nn.s))).map(nn => '<div class="note' + (nn.af === 1 && KAYNAK(nn.s) ? ' af' : '') + (KAYNAK(nn.s) ? '' : ' bilgi') + '"><span class="src">' + SRC[nn.s] + '</span>' + decorate(nn.t) + '</div>').join('');
   if (!fromSearch) h += usCatBlock(c);  // aramadan gelindiyse eşleşmeler zaten yukarıda
   const block = (key, title) => {
@@ -472,11 +520,11 @@ function catView(id, fromSearch, toks){
       sec[key].map(b => {
         const lst = bs.get(b).slice().sort(lineOrder);
         const open = st.open.has(id + '|' + b);
-        return '<button class="brow" data-ob="' + esc(id + '|' + b) + '" aria-expanded="' + open + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span><span class="pv">' + esc(lst.map(l => l.t).join(' · ')) + '</span></span>' + chip(key) + '</button>' +
-          (open ? '<div class="bdet"><ul class="ls">' + lst.map(l => lineRow(l, [])).join('') + '</ul></div>' : '');
+        return '<button class="brow" data-ob="' + esc(id + '|' + b) + '" aria-expanded="' + open + '"><span class="lft"><span class="bn">' + esc(BN[b] || b) + '</span>' + onizle(b, lst) + '</span>' + chip(key) + '</button>' +
+          (open ? '<div class="bdet"><ul class="ls">' + lst.map(l => lineRow(l, [])).join('') + '</ul>' + otekiListe(b, id, lst) + markaNotu(b, lst) + cokMarka(b, lst) + '</div>' : '');
       }).join('') + '</div>';
   };
-  h += block('cf', 'Dernekler çelişiyor') + block('dk', 'Dikkat: bazı ürünleri glutenli') + block('both', 'İki listede de') + block('gz', 'İki listede: paketinde “glutensiz” yazan çeşidi') + block('sart', 'İki listede, şartlı') + block('mixed', 'Karışık: bazı ürünleri tek listede') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('chd', 'Yalnız Çölyak Hastaları listesinde (bilgi)') + block('warn', 'Uyarılar');
+  h += block('cf', 'Dernekler çelişiyor') + block('dk', 'Dikkat: bazı ürünleri glutenli') + block('both', 'İki listede de') + block('gz', 'İki listede: paketinde “glutensiz” yazan çeşidi') + block('yz', 'İki listede: yalnız adı yazan ürünler') + block('sart', 'İki listede, şartlı') + block('mixed', 'Karışık: bazı ürünleri tek listede') + block('part', 'Marka iki listede, ürünler farklı') + block('ist', 'Sadece İstanbul') + block('ank', 'Sadece Ankara') + block('read', 'Etiketi okunarak alınacak') + block('chd', 'Yalnız Çölyak Hastaları listesinde (bilgi)') + block('warn', 'Uyarılar');
   if (bs.size < hepsi.size) h += '<p class="addline"><button class="lnk" data-cat="' + id + '">' + esc(c.n) + ': tümünü göster (' + hepsi.size + ' marka)</button></p>';
   return h;
 }

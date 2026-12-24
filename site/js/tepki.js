@@ -27,7 +27,8 @@ function keyMap(){
   LN.forEach(l => { if (l.u) k2l.set(lineKey(l), l); });
   // iki listedeki aynı ürün (eşleşme bazen tek yönlü yazılmış; iki yöne de bağlanır)
   const link = (a, b) => { if (a && b && a !== b) (nb.get(a) || nb.set(a, new Set()).get(a)).add(b); };
-  LN.forEach(l => { if (l.st === 'both') (l.p || []).forEach(pid => { link(l, LN[pid]); link(LN[pid], l); }); });
+  // "Dost Süt ürünleri" sözü tereyağını da onaylar ama aynı ürün değildir: başka türe bağlanmaz
+  LN.forEach(l => { if (l.st === 'both') (l.p || []).forEach(pid => { const m = LN[pid]; if (m && m.c !== l.c && (m.o || l.o)) return; link(l, m); link(m, l); }); });
   // ana sayfada aynı ürüne iki listeden verilen tepkiler tek satırda toplanır
   const resolve = k => k2l.get(k) || null, rl = new Set(), par = new Map(), top = new Map();
   TP.rows.concat(TP.dok).forEach(r => { const l = resolve(r.anahtar); if (l){ rl.add(l); par.set(l, l); } });
@@ -159,7 +160,7 @@ function openTp(kind, id){
   if (kind === 'l'){
     const l = LN[id]; if (!l || !canTap(l)) return;
     cur = {anahtar: lineKey(l), keys: lineKeys(l), alan: l.d, marka: String(BN[l.b] || l.b).slice(0, 80), urun: l.t.slice(0, 300),
-      baslik: l.t, alt: [BN[l.b], (CAT[l.c] || {}).n, keyMap().nb.has(l) ? 'iki listede de var' : SRCN[l.s] + ' listesi'].filter(Boolean).join(' · ')};
+      baslik: l.t, alt: [BN[l.b], (CAT[l.c] || {}).n, l.st === 'both' || keyMap().nb.has(l) ? (l.w || esleri(l).some(e => e.w) ? 'iki listede, şartlı' : 'iki listede de var') : SRCN[l.s] + ' listesi'].filter(Boolean).join(' · ')};
   } else {
     const it = US.urunler.find(x => +x.id === id); if (!it) return;
     const k = usKey(it);

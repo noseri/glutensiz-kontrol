@@ -154,6 +154,7 @@ def main():
     # değişiklikler, önceki sayfaların bugünkü kodla derlenmişine göre bulunur (okuyucu kodundaki düzeltme "liste değişti" sayılmasın)
     onceki = mod.build(prev_pages, prev_data)[0] if all(prev_pages.get(k) for k in CORE) else None
     data, _ = mod.build(pages, prev_data, onceki)
+    summary['esler'] = list(mod.DUSEN)   # metni değiştiği için kullanılamayan elle eşler (raw/esler.json)
 
     def ok_count(d, src):   # {'': bütün onaylı satırlar, 'gida': …, 'ilac': …}
         dom, n = {c['id']: c['d'] for c in d['cats']}, {'': 0}
