@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Kişisel kısım: giriş/çıkış, Bizim listemiz (veri, satırlar, çıkarma).
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- bizim listemiz: kendi eklediğimiz ürünler (Cloudflare Worker + D1, bkz. worker/)
 // Kimin eklediğini telefondaki ekleme şifresi, ne zaman eklendiğini sunucunun saati belirler.
 const API_URL = 'https://glutensiz-liste.noserinin-hesab.workers.dev';  // boş bırakılırsa bu bölüm hiç görünmez

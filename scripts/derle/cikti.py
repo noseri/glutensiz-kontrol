@@ -8,6 +8,7 @@ iki listedeki aynı ürünün satırı çelişkili olarak işaretlenir ('x'), ö
 """
 import datetime
 import re
+import sys
 from collections import Counter, defaultdict
 
 from .metin import fuzzkey, norm, stem, tr_title
@@ -17,6 +18,7 @@ from .ortak import BY_ID, DESC_NOISE, INVENTORY
 from .ayristir import parse_ank, parse_ist_gida, parse_ist_simple
 from .chd import parse_chd_ilac, parse_chd_list, parse_chd_venues
 from .mekan import GN_SOURCE, assign_numbers, build_venues
+from .yemek import ne_yenir
 from .sart import ISARET, SUPHE, baslik_haric, baslik_kosulu, cesit_disi, etiketi_yok_say, genel_sart, haric, haric_adlar, serbest, uyari_markasi, yalniz_glutensiz
 from .zenginlestir import FLAVOR, FORM, _DESC_SKIP, assign_brand, classify, descriptor, elements, is_generic, strip_urls
 from .esles import brand_display, match_ilac, match_lines, unify_brands
@@ -186,6 +188,8 @@ def build(pages, prev=None, onceki=None):
     }
     data['son_u'] = assign_uids(out_lines, prev, data['brands'], {c['id']: c['d'] for c in data['cats']})
     data['son_m'] = assign_numbers(extras['mekanlar'], prev)   # mekân notları bu numaraya bağlı
+    for x in ne_yenir(extras['mekanlar'], lines, srcs):   # kartlardaki "Ne yenir" (raw/mekan_yemek.json ve listenin notları)
+        print('mekan_yemek.json: kullanılamayan kayıt:', x, file=sys.stderr)
     if prev and prev.get('v') != PIPELINE_VERSION and prev.get('sources') and \
             {k: v['pages'] for k, v in srcs.items()} == {k: v['pages'] for k, v in prev['sources'].items()}:
         data['changes'] = prev.get('changes', [])   # liste aynı, yalnız okuyucu değişti: "bu hafta değişenler"e yazılmaz

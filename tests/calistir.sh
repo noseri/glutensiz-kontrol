@@ -69,6 +69,7 @@ calistir() {   # calistir <dosya> [sunucu] [tohum]
 calistir test_kimlik.py
 calistir test_chd_derle.py
 calistir test_sart.py
+calistir test_yemek.py
 calistir test_gunluk.py
 calistir test_api.py sunucu
 calistir test_yedek.py sunucu
@@ -83,6 +84,7 @@ calistir test_kontrol.py sunucu tohum
 calistir test_gezinti.py sunucu tohum
 calistir test_gorunum.py
 calistir test_chd.py
+calistir test_dogal.py
 calistir test_sw.py
 calistir test_bildirim.py
 calistir test_bildirim_uctan.py sunucu

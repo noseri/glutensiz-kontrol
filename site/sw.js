@@ -13,7 +13,7 @@
  */
 const SURUM = '__SURUM__';   // yayında scripts/surum.sh ile damgalanır; her yayın kendi önbelleğini kurar
 const CACHE = 'gk-' + SURUM;
-const EKLER = ['app.css', 'js/temel.js', 'js/cevrimdisi.js', 'js/kisisel.js', 'js/ekle.js', 'js/veri.js', 'js/liste.js', 'js/tepki.js', 'js/bildirim.js', 'js/gorunum.js', 'js/baslat.js'].map(f => './' + f + '?v=' + SURUM);
+const EKLER = ['app.css', 'js/temel.js', 'js/cevrimdisi.js', 'js/kisisel.js', 'js/ekle.js', 'js/veri.js', 'js/liste.js', 'js/dogal.js', 'js/tepki.js', 'js/bildirim.js', 'js/gorunum.js', 'js/baslat.js'].map(f => './' + f + '?v=' + SURUM);
 const SHELL = [
   './index.html',
   './data.json',

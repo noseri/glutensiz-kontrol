@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Ortak yardımcılar, simgeler, sabitler ve sayfanın durumu (liste verisi, seçili sekme).
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 const $ = s => document.querySelector(s);
 const out = $('#out'), qi = $('#q'), clearB = $('#clear');
 const ICON = {

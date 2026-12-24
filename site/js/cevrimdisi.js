@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Çevrimdışı kullanım: service worker kaydı, "son kontrol" satırı, arka planda yenilenen liste.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- çevrimdışı kullanım
 let NET_DOWN = false, PENDING = false;  // NET_DOWN: service worker yeni listeyi arka planda alamadı
 let ekranAc = null, EKRAN = null;       // bildirime dokununca service worker'ın istediği ekran; baslat.js yüklenmeden gelirse EKRAN'da bekler

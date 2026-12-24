@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Duman testi: gerçek liste (site/data.json) açılıyor ve aranabiliyor mu? Haftalık güncellemeden sonra da çalışır.
 Belirli bir ürüne bağlı değildir; yalnızca listenin sağlam olduğunu denetler."""
-import asyncio, json, os, sys
+import asyncio, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 from ortak import KOK, check, bitir, tarayici
@@ -22,6 +22,10 @@ if 'chd' in d.get('sources', {}):   # üçüncü dernek (bilgi amaçlı) ve mek�
           and len({v['id'] for v in vs}) == len(vs))
     check('mekânlar: her birinde kalıcı numara (notlar buna bağlı), hepsi farklı, son verilenden büyük değil',
           all(isinstance(v.get('n'), int) and v['n'] > 0 for v in vs) and len({v['n'] for v in vs}) == len(vs) and d.get('son_m', 0) >= max(v['n'] for v in vs))
+    ye = [v for v in vs if v.get('ye')]
+    check(f'mekânlar: ne yenebileceği yazan kart var ({sum(1 for v in ye if v["ye"].get("y"))}/{len(vs)})', sum(1 for v in ye if v['ye'].get('y')) >= 20)
+    check('mekânlar: "Ne yenir" kaynaklarının kimi, bağlantısı ve ayı sağlam', all(len(k) == 3 and k[0] and re.match(r'(?:https?://.+)?$', k[1]) and re.match(r'(?:20\d\d-\d\d)?$', k[2]) for v in ye for k in v['ye'].get('k', [])),
+          [(v['ad'], v['ye']['k']) for v in ye if any(len(k) != 3 or not re.match(r'(?:20\d\d-\d\d)?$', k[2]) for k in v['ye'].get('k', []))][:6])
     check('çelişki işaretleri iki yönlü (iki listenin hariç tuttuğu, ÇHD\'nin onayladığı ürün hariç)',
           all(any(l['i'] in L[x].get('x', []) for x in l['x']) for l in L if l.get('x') and not (l['s'] == 'chd' and l['k'] == 'ok')))
 # Kart kararının değişmez kuralları, gerçek listenin bütün satırlarında (sitenin kendi arama ve kart koduyla):
@@ -155,6 +159,15 @@ KURALLAR = r"""(() => {
   return h;
 })()"""
 
+# Doğal ürün cevabı ("biftek", "mercimek") listeye karışmaz: hiçbir markanın adı doğal ürün sayılmaz ve bilinen bir markanın adı aramada
+# yok sayılmaz ("namet biftek"). Adı zaten günlük bir sözcük olan birkaç marka ("Sade Organik", "Kaya") dışında.
+DOGAL_KURAL = r"""(() => {
+  const ad = b => BN[b].replace(/\s*\(.*/, ''), bs = Object.keys(BN).filter(b => BN[b]), Y = ['biftek', 'mercimek', 'tavuk göğsü', 'ıspanak', 'badem'];
+  const bul = (q, id) => { const d = dogalBul(q); return d && d.g.id === id; };
+  return {n: bs.length, tek: bs.filter(b => dogalBul(BN[b]) || dogalBul(ad(b))).map(ad), iki: bs.filter(b => Y.some(y => dogalBul(ad(b) + ' ' + y))).map(ad),
+    kayip: DOGAL.flatMap(g => g.ad.split('|').flatMap(x => x.split('=')).filter(y => !bul(y, g.id)))};
+})()"""
+
 async def main():
     async with async_playwright() as p:
         b = await tarayici(p)
@@ -173,6 +186,11 @@ async def main():
         check('onaylı her satır kendi yazısıyla bulunur; "X ürünleri" aramasında da önce X çıkar', not h['kayip'], h['kayip'][:12])
         check(f'yeşil ilaç barkodunun biçimi iki listede de yazıyor ({h["ni"]} barkod)', h['ni'] >= 200 and not h['bicim'], h['bicim'][:12])
         check(f'çeşit adları: yeşil yalnız adı yazıyorsa, bilinmeyen ve unlu çeşit onaysız ({h["ncs"]} arama)', h['ncs'] >= 200 and not h['cesitAdi'], h['cesitAdi'][:12])
+        g = await pg.evaluate(DOGAL_KURAL)
+        check('doğal ürün adlarının her biri bulunuyor', not g['kayip'], g['kayip'][:8])
+        check(f'marka adı doğal ürün sanılmıyor, aramada yok sayılmıyor ({g["n"]} marka)', len(g['tek']) <= 5 and len(g['iki']) <= 15, (g['tek'][:8], g['iki'][:20]))
+        await pg.fill('#q', 'ıspanak'); await pg.wait_for_timeout(400)
+        check('"ıspanak": ilk kart doğal ürün cevabı', await pg.evaluate("document.querySelector('#out > article.card').className.includes('dogal v-ok')"))
         for q in ('ekmek', 'glutensiz', 'cips'):   # kategori adı da olabilir, marka kartı da
             await pg.fill('#q', q); await pg.wait_for_timeout(400)
             # bilgi amaçlı listenin "gluten içerir" uyarısı kırmızı kart olabilir; ama onaylı sonuç da olmalı

@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Görünümler: son aramalar, sekmeler, ana sayfa, renk anahtarı, Değişenler, arama sonuçları, kategori sayfası.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- son aramalar (telefonda saklanır; markette aynı ürüne tekrar bakmak tek dokunuş)
 const sonKey = () => st.pick === 'mekan' ? 'gk-son-m' : 'gk-son';
 function recentGet(){
@@ -133,7 +133,7 @@ function home(){
   let h = recentRow() + legend() + listeTarihi(st.dom) + weekChanges() + (KIS() ? '<div id="bldK">' + bildirimKart() + '</div>' : '') + tpHome() + usHome();
   const af = afNotes(st.dom);
   if (st.dom === 'ilac') h += ilacFirms();
-  h += '<div class="sec" role="heading" aria-level="2"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + cats.map(catTile).join('') + '</div>';
+  h += '<div class="sec" role="heading" aria-level="2"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + (st.dom === 'gida' ? dogalKutu() : '') + cats.map(catTile).join('') + '</div>';
   if (af.length) h += '<details class="fold"><summary>Ankara’nın “tüm markalar serbest” dediği kategoriler</summary><div class="fbody">' + af.map(n => afSatir(n)).join('') + '<p class="small">Bu kategorilerde listede adı geçmeyen markalar da Ankara listesine göre serbest sayılıyor. “Şartlı” yazanlarda önce şartı okuyun.</p></div></details>';
   h += infoBlocks();
   out.innerHTML = h;
@@ -158,7 +158,7 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 function venues(){
   if (D._vn) return D._vn;
   return (D._vn = ((D.extras || {}).mekanlar || []).map(v => Object.assign({_w: norm([v.ad, v.sube, v.il, v.ilce, v.semt, v.adres, v.kurum,
-    {kafe: 'belediye kafe', otel: 'otel', zincir: 'şube'}[v.tur] || ''].concat(v.not || [], v.adlar || []).join(' ')).split(' ')}, v)));
+    {kafe: 'belediye kafe', otel: 'otel', zincir: 'şube'}[v.tur] || '', (v.ye || {}).y].concat(v.not || [], v.adlar || []).filter(Boolean).join(' ')).split(' ')}, v)));
 }
 function venueHits(qt){ return venues().filter(v => qt.every(t => v._w.some(x => x.startsWith(t)))); }
 // yol tarifi: kaynağın harita bağlantısı; yoksa konum ya da ad ve adresle arama (iPhone'da Apple Haritalar)
@@ -169,17 +169,28 @@ function mapUrl(v){
   const q = [v.ad, v.sube, v.adres || [v.semt, v.ilce].filter(Boolean).join(' '), v.il].filter(Boolean).join(', ');
   return IOS ? 'https://maps.apple.com/?q=' + encodeURIComponent(q) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
+// "Ne yenir" satırı (derle/yemek.py): elle araştırılmış kayıtsa kimin ne zaman söylediği de yazılır; bilgi yoksa açıkça "yazmıyor" denir
+const ayYil = t => { const m = /^(\d{4})-(\d{2})/.exec(t || ''); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('tr-TR', {month: 'long', year: 'numeric'}) : ''; };
+const ayOnce = t => { const m = /^(\d{4})-(\d{2})/.exec(t || ''), k = new Date(kontrolTarihi()); return m ? (k.getFullYear() - m[1]) * 12 + k.getMonth() + 1 - m[2] : 0; };
+function venueYe(v){
+  const y = v.ye || {}, tam = v.tam || y.tam, ks = y.k || [];
+  if (!y.y && !y.u && !tam) return '<p class="vn-ye yok">' + (v.tur === 'otel' ? 'Menüsü yazmıyor; rezervasyondan önce sorun' : 'Ne yenebileceği yazmıyor; arayıp sorun') + '</p>';
+  const kay = ks.map(([kim, url, t]) => (okUrl(url) ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(kim) + '</a>' : esc(kim)) + (t ? ', ' + ayYil(t) : '')).join(' · ');
+  return (y.y ? '<p class="vn-ye"><b>' + (y.s ? 'Ne satılır:' : 'Ne yenir:') + '</b> ' + esc(y.y) + '</p>' : '') +
+    (y.u ? '<p class="vn-u">' + ICON.info + '<span>' + esc(y.u) + '</span></p>' : '') +
+    (kay ? '<p class="vn-k">Kaynak: ' + kay + (ks.every(k => ayOnce(k[2]) > 24) ? ' <b>(eski bilgi)</b>' : '') + '</p>' : '');
+}
 // by: kartın durduğu başlık ('ilce': ilçe başlığı altında, 'il': şehir başlığı altında, boş: başlıksız, ör. ürün aramasında)
 function venueCard(v, by){
   const yer = [v.semt && v.semt !== v.ilce ? v.semt : '', by === 'ilce' ? '' : v.ilce, by ? '' : v.il].filter(Boolean).join(' · ');
   const tur = {kafe: v.kurum || 'Belediye kafesi', otel: 'Otel', zincir: 'Tüm şubeleri'}[v.tur] || (v.kurum || '');
-  const meta = [yer ? '<span>' + esc(yer) + '</span>' : '', tur ? '<span>' + esc(tur) + '</span>' : '', v.tam ? '<span class="vn-tam">Bütün ürünleri glutensiz</span>' : '',
+  const meta = [yer ? '<span>' + esc(yer) + '</span>' : '', tur ? '<span>' + esc(tur) + '</span>' : '', v.tam || (v.ye || {}).tam ? '<span class="vn-tam">Bütün ürünleri glutensiz</span>' : '',
     (v.adlar || []).length ? '<span>Diğer listedeki adı: ' + esc(v.adlar.join(', ')) + '</span>' : ''].filter(Boolean).join('');
   const tel = (v.tel || []).slice(0, 2).map(t => '<a class="vn-b" href="tel:' + esc(String(t[1]).replace(/[^\d+]/g, '')) + '">' + ICON.tel + esc(t[0]) + '</a>').join('');
   const map = mapUrl(v);
   const src = '<span class="vn-src">' + v.k.map(k => '<span class="src" title="' + VSRC[k][1] + ' listesinde">' + VSRC[k][0] + '</span>').join('') + '</span>';
   return '<div class="vn"><div class="vn-h"><b>' + esc(v.ad) + '</b>' + (v.sube ? '<span class="vn-s">' + esc(v.sube) + '</span>' : '') + '</div>' +
-    (meta ? '<div class="vn-m">' + meta + '</div>' : '') + mnStatus(v) +
+    (meta ? '<div class="vn-m">' + meta + '</div>' : '') + mnStatus(v) + venueYe(v) +
     // kısa notlar tek satırda: "Glutensiz tost · Tavuk ızgara · Köfte ızgara"
     ((v.not || []).every(n => n.length <= 40) ? [(v.not || []).map(cumle).join(' · ')].filter(Boolean) : v.not.slice(0, 3).map(cumle))
       .map(n => '<p class="vn-n">' + esc(n) + '</p>').join('') +
@@ -191,7 +202,8 @@ function venueGroups(list, by){
   const m = new Map();
   list.forEach(v => { const k = v.tur === 'zincir' ? '~z' : (by === 'il' ? v.il : (v.ilce || '~y')) || '~y'; if (!m.has(k)) m.set(k, []); m.get(k).push(v); });
   const ad = k => k === '~z' ? 'Tüm şubelerinde' : k === '~y' ? (by === 'il' ? 'Şehri yazmayanlar' : 'İlçesi yazmayanlar') : k;
-  return [...m.entries()].sort((a, b) => (a[0][0] === '~') - (b[0][0] === '~') || a[0].localeCompare(b[0], 'tr'))
+  const once = BUYUK.includes(st.il) ? st.il : BUYUK[0];   // birden çok şehirde sonuç varsa seçili şehir (yoksa İstanbul) önce
+  return [...m.entries()].sort((a, b) => (a[0][0] === '~') - (b[0][0] === '~') || (b[0] === once) - (a[0] === once) || a[0].localeCompare(b[0], 'tr'))
     .map(([k, vs]) => '<div class="sec" role="heading" aria-level="2"><span>' + esc(ad(k)) + '</span><span>' + vs.length + '</span></div><div class="card vn-list">' +
       vs.map(v => venueCard(v, by)).join('') + '</div>').join('');
 }
@@ -213,12 +225,20 @@ function ilListe(k){
   if (k === 'diger') return vs.filter(v => v.tur !== 'otel' && !BUYUK.includes(v.il));
   return vs.filter(v => v.tur !== 'otel' && v.il === k);
 }
+// listede olmayan ya da menüsü yazmayan lokanta için: Ankara Çölyak Derneği'nin "Güvenli yemek türleri", "Yasaklar" ve hazırlık bölümü
+const REHBER = [
+  ['İsteyin', 'iste', ['Mercimek, sebze ya da pirinçli yayla çorbası (unsuz, hazır salçasız)', 'Una bulanmadan pişmiş et, tavuk, balık', 'Ekmeksiz, unsuz köfte', 'Sebze ve kuru baklagil yemekleri (unsuz; hazır salçanın içi bilinmiyorsa salçasız)', 'Şehriyesiz pirinç pilavı, salata, yoğurt', 'Meyve, komposto, hoşaf']],
+  ['Sorun', 'sor', ['İçinde un, bulgur, yarma, ekmek içi, galeta unu ya da şehriye var mı?', 'Hazır salça, hazır çorba ya da bulyon koyuyor musunuz?', 'Kızartma yağında unlu bir şey kızarıyor mu?', 'Izgara, tahta ve bıçak ayrı mı? Tencere, tava iyice yıkanıyor mu?']],
+  ['Yemeyin', 'yeme', ['Ekmek, pide, simit, börek, bisküvi, pasta', 'Bulgur, makarna, erişte, şehriye, irmik', 'Tarhana, hazır çorba, içi bilinmeyen hazır salça', 'Una ya da galetaya bulanmış kızartma']]];
+const venueRehber = () => '<details class="fold rh"><summary>Lokantada ne istenir, ne sorulur?</summary><div class="fbody">' +
+  REHBER.map(([ad, c, ls]) => '<p class="rh-b ' + c + '" role="heading" aria-level="2">' + ad + '</p><ul>' + ls.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') +
+  '<p class="small">Glutensiz listelerde olmayan her lokanta için. Kaynak: <a href="' + esc(DG_SAYFA.ank) + '" target="_blank" rel="noopener">Ankara Çölyak Derneği</a>, güvenli yemek türleri ve yasaklar.</p></div></details>';
 function venueHome(){
   const k = ilSec().some(x => x[0] === st.il) ? st.il : 'İstanbul';
   const list = ilListe(k);
   const ex = D.extras || {};
   const chips = '<div class="il-row" role="group" aria-label="Şehir">' + ilSec().map(([id, n]) => '<button class="il" data-il="' + esc(id) + '" aria-pressed="' + (id === k) + '">' + esc(n) + '<span>' + ilListe(id).length + '</span></button>').join('') + '</div>';
-  let h = recentRow() + chips + '<p class="vn-tip">Gitmeden arayın, çölyak olduğunuzu söyleyin; ürünü ve çapraz bulaşmayı her seferinde sorun.</p>';
+  let h = recentRow() + chips + '<p class="vn-tip">Gitmeden arayın, çölyak olduğunuzu söyleyin; ürünü ve çapraz bulaşmayı her seferinde sorun.</p>' + venueRehber();
   if (k === 'gittik'){
     const dk = list.filter(v => v._dk), ok = list.filter(v => !v._dk);
     const grup = (ad, vs) => vs.length ? '<div class="sec" role="heading" aria-level="2"><span>' + ad + '</span><span>' + vs.length + '</span></div><div class="card vn-list">' +
@@ -246,7 +266,7 @@ function venueResults(q){
   const hits = qt.length ? venueHits(qt) : [];
   st.sonucsuz = hits.length ? null : norm(q);
   if (!hits.length){
-    out.innerHTML = '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.pin + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ile eşleşen mekân yok</p><p class="vs">Semt, ilçe, şehir, mekân adı ya da yemek yazabilirsiniz: “Kadıköy”, “mantı”, “pastane”.</p></div></div></article>' + venueFoot();
+    out.innerHTML = '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.pin + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ile eşleşen mekân yok</p><p class="vs">Semt, ilçe, şehir, mekân adı ya da yemek yazabilirsiniz: “Kadıköy”, “mantı”, “pastane”.</p></div></div></article>' + venueRehber() + venueFoot();
     return;
   }
   const hep = new Set(hits.map(v => v.il)).size > 1;
@@ -277,6 +297,8 @@ function infoBlocks(){
       '<p><b>Kartın rengi aradığınız ürüne göre çıkar.</b> Kart, yalnızca aradığınız ürünü iki liste de adıyla (ya da “X’in tüm ürünleri” diyerek) onaylıyorsa ve onayın şartı yoksa yeşildir. Markanın başka bir ürününün onaylı olması yetmez. Bir dernek aradığınız ürünü açıkça hariç tutuyorsa (“krem peynir hariç”) ya da gluten uyarısı veriyorsa kart kırmızıdır.</p>' +
       '<p><b>Buğdaylı olabilen türlerde daha sıkıdır.</b> Un, ekmek, bisküvi, makarna, bira gibi ürünlerde liste yalnız “glutensiz” yazan çeşidi onaylıyorsa kart sarıdır: “Yalnız paketinde glutensiz yazan çeşidi”. Liste tek bir ürünü adıyla onaylıyorsa markanın öteki ürünleri onaylı sayılmaz.</p>' +
       '<p><b>Çeşidin adı listede yoksa</b> (“eker süzme yoğurt”) ama dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır: “Çeşidin adı listede yazmıyor”, paketi okuyarak alın. Dernek o türde bütün markalara izin veriyorsa (maden suyu, tereyağı) o not gösterilir.</p>' +
+      '<p><b>Doğal ürünler</b> (biftek, ıspanak, mercimek …) marka taşımadığı için listelerde aranmaz. Cevap yine derneklerindir: beslenme sayfalarında neyi serbest, neyi yasak saydıkları, kendi sözleriyle kartta yazar. “Dikkatle” diyen ürünün kendisi glutensizdir; ama un, kaplama ya da harç katılmış ya da tarlada, değirmende buğday karışmış olabilir.</p>' +
+      '<p><b>Mekânda “Ne yenir” satırı</b> mekânın menüsünden, belediyeden, derneğin listesinden ya da haberden gelir; altında kimin, ne zaman söylediği yazar. İki yıldan eskiyse “eski bilgi” der, hiçbir yerde yazmıyorsa “arayıp sorun” der.</p>' +
       '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı. <span class="kbd">Kırmızı daire</span>: satır aradığınız ürünü hariç tutuyor.</p>' +
       '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her gün kontrol edilir; son kontrol bir haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
       (KIS() ? '<p><span class="kbd">Mavi yer imi</span>: “Bizim listemiz”, yani sizin eklediğiniz ürünler. Dernek onayı değildir ve yeşil/sarı/kırmızı kararı değiştirmez. Kimin eklediğini telefondaki ekleme şifresi, tarihi sunucunun saati belirler; kayıt sonradan değiştirilemez. Listeden çıkarılan ürünler “Geçmiş” bölümünde kimin, ne zaman çıkardığıyla birlikte kalır. Elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar; paketi okuyup “Kontrol ettim”e dokunduğunuzda kimin, ne zaman kontrol ettiği yazılır.</p>' : '') +
@@ -286,26 +308,34 @@ function infoBlocks(){
     (API && !KIS() ? '<p class="giris"><button class="lnk" data-giris="1">Bizim listemiz · giriş</button></p>' : '');
 }
 function results(q){
+  const q0 = q;
   // her arama kullanıcının seçtiği sekmeden başlar; aşağıdaki otomatik geçiş yalnızca bu arama içindir
   if (st.dom !== st.pick){ st.dom = st.pick; drawTabs(); }
   if (st.dom === 'mekan') return venueResults(q);
+  st.sonucsuz = null;   // hiçbir yerde sonucu olmayan arama (en altta işaretlenir) son aramalara yazılmaz
+  if (st.dom === 'gida') q = DOGAL_ADI[norm(q)] || q;
   let r = search(q);
   if (!r) return home();
-  let h = '';
-  // bu sekmede hiç sonuç yoksa diğer sekmelere bak (ör. Gıda'da "Parol" → İlaç); sekme elle seçildiyse bakma
-  if (!r.brands.length && !r.cats.length && !st.noAuto){
+  let h = '', dg = dogalBul(q);   // doğal ürün mü: "biftek", "mercimek"
+  // bu sekmede hiç sonuç yoksa diğer sekmelere bak (ör. Gıda'da "Parol" → İlaç, İlaç'ta "biftek" → Gıda); sekme elle seçildiyse bakma
+  if (!r.brands.length && !r.cats.length && !st.noAuto && !(dg && st.dom === 'gida')){
     const from = st.dom;
     let moved = null;
     for (const [d, n] of DOMAINS){
       if (d === from) continue;
       st.dom = d;
       const r2 = search(q);
-      if (r2 && (r2.brands.length || r2.cats.length)){ r = r2; moved = n; break; }
+      if (r2 && (r2.brands.length || r2.cats.length || (dg && d === 'gida'))){ r = r2; moved = n; break; }
     }
     if (moved){
       drawTabs();
       h += '<p class="small moved">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === from)[1] + ' sekmesinde yok; <b>' + moved + '</b> listesinde gösteriliyor.</p>';
     } else st.dom = from;
+  }
+  if (st.dom !== 'gida') dg = null;
+  if (dg){
+    if (dg.g.v === 'sart' && !r.brands.length && !r.cats.length) r = search(dg.ad) || r;   // "kara buğday": markalar listede "karabuğday" diye yazıyor
+    h += dogalKart(dg, r.brands.length + r.cats.length > 0);
   }
   // hiçbir satır aramanın bütününü yazmıyorsa: marka listedeyse onun kartı ("eker süzme yoğurt"); bu tür için "bütün markalar
   // serbest" notu varsa ve marka bu türde hiç geçmiyorsa not gösterilir ("doğuş çay")
@@ -313,8 +343,10 @@ function results(q){
     q = r.qt.filter(t => !MIKTAR.test(t)).map(t => yazildigi([t])).join(' ');   // "pınar süt 1 lt": ambalajın boyu listede yazmaz
     r = search(q);
   }
-  if (!r.brands.length && !r.cats.length && st.dom !== 'ilac'){
+  if (!r.brands.length && !r.cats.length && st.dom !== 'ilac' && !dg){   // doğal üründe marka aranmaz: "kuzu eti" Eti değildir
     const g = search(q, true);
+    // "karides eti", "düve eti": sondaki "eti" marka değildir ("burçak eti"nde markadır)
+    if (/ eti$/.test(r.qn) && (dogalIcinde(r.qn.slice(0, -4)).length || /^(?:duve|tavsan|domuz|geyik|deve ?kusu|kurban)/.test(r.qn))) g.brands = g.brands.filter(b => b !== 'eti');
     if (g.brands.length && !(serbestNotu(r.qt) && g.brands.every(b => karar(b, g.res.get(b), g.qt).v === 'yok'))) r = g;
   }
   // bizim listemizdeki eşleşmeler (tüm sekmelerde)
@@ -357,8 +389,7 @@ function results(q){
         }).join('') + '</div>';
     }
   }
-  const none = !r.brands.length && !r.cats.length;
-  st.sonucsuz = null;  // hiçbir yerde sonucu olmayan arama son aramalara yazılmaz (aşağıda)
+  const none = !r.brands.length && !r.cats.length && !dg;
   if (!none) h += usBlock;
   if (exact.length) h += catHtml;
   if (st.dom === 'ilac' && r.brands.length) h += ilacFirms();
@@ -367,9 +398,12 @@ function results(q){
   }
   let other = [];
   if (none){
-    const sg = suggestions(r.qn);
+    // doğal ürün önerisi: yazılmakta olan ("bift"), yanlış yazılmış ("domatez") ya da başka sözcükle birlikte yazılmış ("yafa portakal") ad
+    const dgO = st.dom === 'ilac' ? [] : dogalOneri(q), yarimDg = dgO.length > 0 && norm(dgO[0]).startsWith(r.qn), dgI = st.dom === 'ilac' || dgO.length ? [] : dogalIcinde(q);
+    const sg = [...new Set(dgO.concat(dgI, suggestions(r.qn)))].slice(0, 6), dgGri = yarimDg || dgI.length || (dgO.length && dogalBul(dgO[0]).g.v !== 'no');   // "arppa": yakını glutenli, kırmızı kalır
     other = DOMAINS.filter(d => d[0] !== st.dom).map(d => [d, LN.filter(l => l.d === d[0] && r.qt.every(t => tokMatch(t, wordsOf(l)))).length]).filter(x => x[1]);
-    if (!other.length && !us.length && !vh.length) st.sonucsuz = norm(q);  // başka sekmede de, bizim listede de, mekânlarda da yok
+    if (st.dom !== 'gida' && dogalBul(q)) other = [[DOMAINS.find(d => d[0] === 'gida'), 0]].concat(other.filter(x => x[0][0] !== 'gida'));   // Takviye'de "biftek": cevabı Gıda'da
+    if (!other.length && !us.length && !vh.length) st.sonucsuz = norm(q0);  // başka sekmede de, bizim listede de, mekânlarda da yok
     h += usBlock;
     if (yerAra && !other.length && !us.length){
       // ilçe ya da mekân adı arandı: ürün kararı vermeden mekânları göster
@@ -377,13 +411,18 @@ function results(q){
     } else if (other.length){
       // sekme elle seçildi; burada yok ama başka listelerde var: kırmızı karar verme
       h += '<article class="card"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ' + DOMAINS.find(d => d[0] === st.dom)[1] + ' listesinde yok</p><p class="vs">Başka listelerde sonuç var:</p></div></div>' +
-        '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + d[1] + ' listesinde ' + n + ' sonuç</button>').join('') + '</div></article>';
+        '<div class="sugg">' + other.map(([d, n]) => '<button class="sg" data-dom="' + d[0] + '">' + (n ? d[1] + ' listesinde ' + n + ' sonuç' : d[1] + ' sekmesinde cevabı var') + '</button>').join('') + '</div></article>';
     } else if (st.dom === 'ilac'){
       // ilacın listede olmaması "almayın" demek değildir; doktorun verdiği ilaç bu yüzden bırakılmaz
       h += '<article class="card v-rd ilac-yok"><div class="verdict"><span class="dot">' + ICON.eye + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” ilaç listelerinde yok</p>' +
         '<p class="vs"><b class="k">Bu, glutenli demek değildir</b> · Kutudaki üretici firmayı aşağıdaki listeyle karşılaştırın ve eczacınıza sorun. Doktorunuzun verdiği ilacı kendiliğinizden bırakmayın.</p></div></div>' +
         (sg.length ? '<div class="empty" style="padding-top:0">Yazım farkı olabilir — bunu mu demek istediniz?</div><div class="sugg">' + sg.map(s => '<button class="sg" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>' : '') +
         (KIS() && !us.length ? addBtn(q.trim(), '“' + q.trim() + '” ürününü listemize ekle') : '') + '</article>' + ilacFirms();
+    } else if (dgGri && !us.length && (yarimDg || !serbestNotu(r.qt))){
+      // kırmızı değil: "yafa portakal" da olabilir, "köytür tavuk göğsü" de. İkisinin de cevabı yazar
+      h += '<article class="card dg-oneri"><div class="verdict"><span class="dot" style="background:var(--soft);color:var(--mut)">' + ICON.yaprak + '</span><div><p class="vt" role="heading" aria-level="2">“' + esc(q.trim()) + '” listelerde yok</p>' +
+        '<p class="vs">' + (yarimDg ? '' : 'İşlenmiş ya da paketli bir ürünse kuralınıza göre almıyorsunuz. ') + 'Doğal bir ürün mü arıyorsunuz?</p></div></div>' +
+        '<div class="sugg">' + (yarimDg ? dgO : sg).map(s => '<button class="sg" data-q="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div></article>';
     } else if (serbestNotu(r.qt)){
       // markası listede olmayan ama dernek "bu türde bütün markalar serbest" dediği ürün: "beypazarı maden suyu"
       const n = serbestNotu(r.qt);

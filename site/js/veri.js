@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Liste verisini (data.json) yükleme ve dizinleme.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- veri
 function useData(d){
   D = d; CAT = {}; BNORM = {}; LBY = {}; GRP = {}; GBY = {}; CATL = {}; PB = new Set();

@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Bildirimler: liste değişince telefona haber (Web Push); sorma kartı, açma, kapatma, deneme, sessiz bakım.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- bildirimler: yalnız şifresi girilmiş telefonda ve sunucu açık anahtarını (VAPID) gönderiyorsa görünür (US.bildirim)
 // Aboneliği tarayıcı tutar. 'gk-bildirim' onun özetidir: {adres, anahtar, gun: sunucuya en son bildirildiği gün, dustu?}; kayıt yoksa
 // bildirim kapalıdır. iPhone'da yalnız ana ekrana eklenmiş uygulamada çalışır (iOS 16.4 ve sonrası).

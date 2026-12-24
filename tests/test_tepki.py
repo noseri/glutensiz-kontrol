@@ -33,6 +33,7 @@ async def rozet(pg, i):
     hep = {tuple(t.split('\n')) for t in await loc.all_inner_texts()}
     return list(hep.pop()) if len(hep) == 1 else ['FARKLI', hep]
 async def yenile(pg, q=None):
+    await ara(pg, ''); await pg.wait_for_timeout(300)   # yenilenen sayfada arama yerinde kalır; burada ana sayfadan başlanır
     await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(900)
     if q: await ara(pg, q)
 

@@ -63,7 +63,7 @@ def surum_degisimi(chrome):
         once = (ORTAK['son'] or {}).get('acilis', 0); ORTAK['ac'] = True
         return bekle(lambda d: d['acilis'] != once and d['ana'], 20)   # ana sayfa çizilmezse süre dolar, son durum döner
     yerlesti = lambda s: lambda d: d.get('onbellek') == ['gk-' + s] and d['etkin'] == 'activated' and not d['bekleyen']
-    tam = lambda d, s: (d.get('surum'), d.get('betik'), d.get('ana'), d.get('hata')) == ([s], 10, True, [])
+    tam = lambda d, s: (d.get('surum'), d.get('betik'), d.get('ana'), d.get('hata')) == ([s], 11, True, [])
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
         yayinla('once'); srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Pages); threading.Thread(target=srv.serve_forever, daemon=True).start()
         c = subprocess.Popen([chrome, '--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run', '--disable-background-networking', '--user-data-dir=' + os.path.join(t, 'profil'),
@@ -95,7 +95,7 @@ async def main():
         keys = await pg.evaluate("caches.keys()")
         check('önbellek bu sürüme özgü (gk-test1)', keys == ['gk-test1'], keys)
         ekler = await pg.evaluate("caches.open('gk-test1').then(c => c.keys()).then(ks => ks.map(r => r.url.split('/').pop()).filter(u => u.includes('?v=')))")
-        check('stil ve 10 betik sürümleriyle önbellekte', len(ekler) == 11 and all(u.endswith('?v=test1') for u in ekler), ekler)
+        check('stil ve 11 betik sürümleriyle önbellekte', len(ekler) == 12 and all(u.endswith('?v=test1') for u in ekler), ekler)
         upd0 = await pg.inner_text('#upd')
         check('çevrimiçi: çevrimdışı yazmıyor', 'çevrimdışı' not in upd0, upd0)
         # sunucudaki liste değişiyor
@@ -122,7 +122,7 @@ async def main():
         await pg.fill('#q', 'pinar'); await pg.wait_for_timeout(300)
         check('internetsiz arama çalışıyor', await pg.locator('article.card').count() > 0)
         await ctx.set_offline(False)
-        await pg.fill('#q', ''); await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(1500)
+        await pg.fill('#q', ''); await pg.wait_for_timeout(500); await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(1500)
         u = await pg.inner_text('#upd')
         check('internet gelince "çevrimdışı" kalkıyor', 'çevrimdışı' not in u, u)
         check('sayfa hatası yok', not errs, errs)

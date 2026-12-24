@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Tepkiler (beğendim, beğenmedim, favori) ve "bize dokundu" günlüğü.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- tepkiler ve "bize dokundu" günlüğü (kişisel: yalnızca şifresi girilmiş telefonda görünür)
 // Tepki: her kişinin bir ürüne beğendi / beğenmedi / favori tepkisi; değiştirilebilir.
 // Dokunma: "bize dokundu" olayları; her biri ayrı kayıt (tarih, kim, ne oldu, parti no).

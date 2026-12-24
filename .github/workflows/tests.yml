@@ -8,7 +8,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    paths: ['tests/**', 'scripts/**', '.github/workflows/tests.yml']
+    paths: ['tests/**', 'scripts/**', 'raw/mekan_yemek.json', '.github/workflows/tests.yml']
 
 permissions:
   contents: read

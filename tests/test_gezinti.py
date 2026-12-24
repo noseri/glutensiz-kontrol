@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gezinti (markette tek elle kullanım): arama kutusundaki ←, iPhone'da kenardan kaydırma (geçmiş adımları),
-başlık, sağ alttaki "Yeni arama", uygulamaya uzun aradan sonra dönünce ana sayfa, açık pencereler,
-ana ekrandan yeniden açılış."""
+başlık, alttaki "Yeni arama", kategoriden ya da sonuçlardan açılan markadan geri dönüş, uygulamaya uzun aradan sonra
+dönünce ana sayfa, açık pencereler, ana ekrandan yeniden açılış."""
 import asyncio, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
@@ -29,14 +29,12 @@ USTUNE = """() => {
 }"""
 IMZA = "(() => { const a = document.querySelector('.sig').getBoundingClientRect(), b = document.querySelector('#yeni').getBoundingClientRect(); return [a.top, a.bottom, b.top]; })()"
 
-# her karede adim px, sure ms boyunca kaydır (parmakla kaydırma gibi); arada daraldı mı, sonunda ne durumda?
-KAYDIR = """async ([adim, sure]) => {
-  const b = document.querySelector('#yeni'), t0 = performance.now(); let oldu = false;
-  await new Promise(r => { const f = () => { scrollBy(0, adim); if (b.classList.contains('dar')) oldu = true;
-    performance.now() - t0 < sure ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); });
-  const k = b.getBoundingClientRect();
-  return {dar: b.classList.contains('dar'), oldu, w: Math.round(k.width), h: Math.round(k.height)};
-}"""
+# "Yeni arama"nın durduğu şerit: düğmenin üstünden aşağısı sayfa renginde ve dolu; satır düğmenin yanında yarım görünmez
+SERIT = """() => { const f = document.querySelector('#yeni').getBoundingClientRect(), c = getComputedStyle(document.body, '::after'), g = getComputedStyle(document.body, '::before');
+  return {yer: c.position, en: Math.round(parseFloat(c.width)), dolu: parseFloat(c.height), renk: c.backgroundColor === getComputedStyle(document.body).backgroundColor, dugme: Math.round(innerHeight - f.top), tik: c.pointerEvents,
+    gecis: parseFloat(g.height), bitisik: parseFloat(g.bottom) <= parseFloat(c.height), gecisTik: g.pointerEvents, ekran: innerWidth}; }"""
+# dolu bölüm: altındaki görünmeyen satıra yanlışlıkla dokunulmaz; üstündeki geçişte görünen satıra dokunulabilir
+SERIT_TAMAM = lambda x: x['yer'] == 'fixed' and x['en'] >= x['ekran'] and x['renk'] and x['dolu'] >= x['dugme'] and x['tik'] != 'none' and x['gecis'] > 10 and x['bitisik'] and x['gecisTik'] == 'none'
 # bütün ekranları gez: her birinin en altında "Yeni arama"nın altında bir şey kalıyor mu?
 TARA = """async (sorgular) => {
   const ustune = """ + USTUNE + """;
@@ -68,7 +66,6 @@ OLC = """(() => {
 })()"""
 
 async def gorunur(pg, s): return await pg.evaluate(GORUNUR, s)
-async def genislik(pg): return await pg.evaluate("Math.round(document.querySelector('#yeni').getBoundingClientRect().width)")
 async def sonda_ustune(pg):  # sayfanın en altına in, "Yeni arama"nın altında kalanları say
     await pg.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); await pg.wait_for_timeout(350)
     return await pg.evaluate(USTUNE)
@@ -105,9 +102,11 @@ async def main():
         check('arama geçmişe tek adım olarak yazıldı', await durum(pg) == {'gk': 'ara', 'q': 'pinar', 'd': 1} and await adim(pg) == L0 + 1, await durum(pg))
         check('yazarken "Yeni arama" gizli', not await gorunur(pg, '#yeni'))
         await bitti(pg)
-        check('yazma bitince sağ altta "Yeni arama"', await gorunur(pg, '#yeni'))
-        r = await pg.evaluate("(() => { const r = document.querySelector('#yeni').getBoundingClientRect(); return [innerWidth - r.right, innerHeight - r.bottom, r.height]; })()")
-        check('"Yeni arama" başparmak bölgesinde, en az 44 px', r[0] <= 24 and r[1] <= 24 and r[2] >= 44, r)
+        check('yazma bitince altta "Yeni arama"', await gorunur(pg, '#yeni'))
+        r = await pg.evaluate("(() => { const r = document.querySelector('#yeni').getBoundingClientRect(); return [Math.abs(innerWidth - r.right - r.left), innerHeight - r.bottom, r.height]; })()")
+        check('"Yeni arama" altta ortada, en az 44 px', r[0] <= 2 and r[1] <= 24 and r[2] >= 44, r)
+        x = await pg.evaluate(SERIT)
+        check('düğmenin arkası boydan boya sayfa renginde: hiçbir satırın kararını kapatmaz', SERIT_TAMAM(x), x)
         await geri(pg)
         check('geri hareketi: arama kapanır, ana sayfa', await ana_mi(pg))
         await ileri(pg)
@@ -149,6 +148,114 @@ async def main():
         await ara(pg, 'pinar')
         check('← iki adımı birden kapattı: yeni arama yine tek adım', await adim(pg) == L0 + 1, await adim(pg))
 
+        # ---- B2) açılan markadan geri: kategoriye ya da sonuçlara, dokunulan yere
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('[data-cat=ekmek]').click()"); await pg.wait_for_timeout(400)
+        L1 = await adim(pg)
+        satir = pg.locator('main .brow[data-ob]').nth(12)
+        await satir.scroll_into_view_if_needed(); await pg.wait_for_timeout(200)
+        y0 = await pg.evaluate('scrollY'); ad = await satir.get_attribute('data-ob')
+        await satir.click(); await pg.wait_for_timeout(300)
+        acik = lambda: pg.evaluate("[...document.querySelectorAll('.brow[aria-expanded=true]')].map(b => b.dataset.ob)")
+        check('kategoride markaya dokununca satır yerinde açılır', await acik() == [ad] and abs(await pg.evaluate('scrollY') - y0) <= 2 and y0 > 100, (y0, await pg.evaluate('scrollY')))
+        check('açılan satır geçmişe bir adım; odak satırda', await adim(pg) == L1 + 1 and await pg.evaluate("document.activeElement.dataset.ob") == ad, await adim(pg))
+        satir2 = pg.locator('main .brow[data-ob]').nth(13); ad2 = await satir2.get_attribute('data-ob')
+        ust = lambda k: pg.evaluate("k => Math.round(document.querySelector(`[data-ob=\"${k}\"]`).getBoundingClientRect().top)", k)
+        await satir2.scroll_into_view_if_needed(); u2 = await ust(ad2)
+        await satir2.click(); await pg.wait_for_timeout(300)
+        check('ikinci satır aynı adıma yazılır', await adim(pg) == L1 + 1 and set(await acik()) == {ad, ad2})
+        await geri(pg)
+        check('geri: ana sayfa değil, aynı kategori, dokunulan satır yerinde; satırlar kapalı', await pg.evaluate("location.hash") == '#k-ekmek' and await acik() == [] and abs(await ust(ad2) - u2) <= 2, (await pg.evaluate('[location.hash, scrollY]'), await ust(ad2), u2))
+        await ileri(pg)
+        check('ileri: açık satırlar geri gelir, aynı yerde', set(await acik()) == {ad, ad2} and abs(await ust(ad2) - u2) <= 2, (await acik(), await ust(ad2), u2))
+        await pg.locator(f'.brow[data-ob="{ad2}"]').click(); await pg.wait_for_timeout(250)
+        await pg.locator(f'.brow[data-ob="{ad}"]').scroll_into_view_if_needed(); u1 = await ust(ad)
+        await pg.locator(f'.brow[data-ob="{ad}"]').click(); await pg.wait_for_timeout(400)
+        check('hepsi elle kapatılınca o adım da kalkar, satır yerinde', await acik() == [] and not (await durum(pg)).get('ac') and abs(await ust(ad) - u1) <= 2, (await durum(pg), await ust(ad), u1))
+        # uzaktaki iki satır: geri gelince ilk açılanın değil, son dokunulanın yerinde
+        await pg.evaluate('scrollTo(0, 0)'); await pg.locator('main .brow[data-ob]').nth(1).click(); await pg.wait_for_timeout(250)
+        uzak = pg.locator('main .brow[data-ob]').nth(await pg.locator('main .brow[data-ob]').count() - 4); ad3 = await uzak.get_attribute('data-ob')
+        await pg.evaluate("k => { const r = document.querySelector(`[data-ob=\"${k}\"]`).getBoundingClientRect(); scrollBy(0, r.top - 400); }", ad3); await pg.wait_for_timeout(200)
+        u3 = await ust(ad3); await uzak.click(); await pg.wait_for_timeout(250); await geri(pg)
+        check('iki marka açıldıysa geri, son dokunulan satıra döner', await acik() == [] and abs(await ust(ad3) - u3) <= 2 and await pg.evaluate('scrollY') > 500, (await ust(ad3), u3, await pg.evaluate('scrollY')))
+        # sekme değişince açık satır unutulur: kapalı gelir, boşa giden geri adımı oluşmaz
+        await pg.evaluate('scrollTo(0, 0)'); await pg.locator('main .brow[data-ob]').nth(1).click(); await pg.wait_for_timeout(250)
+        await pg.click('[data-dom=ilac]'); await pg.wait_for_timeout(250); await pg.click('[data-dom=gida]'); await pg.wait_for_timeout(250)
+        await pg.evaluate("document.querySelector('[data-cat=ekmek]').click()"); await pg.wait_for_timeout(400)
+        check('sekme değiştirip dönünce satırlar kapalı', await acik() == [], await acik())
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('[data-cat=ekmek]').click()"); await pg.wait_for_timeout(400)
+        await geri(pg)
+        check('ikinci geri: ana sayfa', await ana_mi(pg))
+        await pg.evaluate("document.querySelector('[data-cat=ekmek]').click()"); await pg.wait_for_timeout(400)
+        await pg.locator('main .brow[data-ob]').nth(2).click(); await pg.wait_for_timeout(300)
+        await pg.click('main .back'); await pg.wait_for_timeout(400)
+        check('satır açıkken "Tüm kategoriler" tek dokunuşla kategorilere döner', await ana_mi(pg), await pg.evaluate('location.hash'))
+        await pg.evaluate("document.querySelector('[data-cat=ekmek]').click()"); await pg.wait_for_timeout(400)
+        await pg.locator('main .brow[data-ob]').nth(2).click(); await pg.wait_for_timeout(300)
+        ad = (await acik())[0]
+        await pg.reload(); await pg.wait_for_selector('main h2'); await pg.wait_for_timeout(500)
+        check('sayfa yenilenince açık satır korunur', await acik() == [ad], await acik())
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        check('satır açıkken ← doğrudan ana sayfa', await ana_mi(pg))
+        # sonuçlardan marka: "Ürün adında geçenler" ya da "Marka mı arıyordunuz?"
+        await ara(pg, 'sade'); await bitti(pg)
+        m = pg.locator('main [data-q]').last
+        await m.scroll_into_view_if_needed(); await pg.wait_for_timeout(200)
+        y0 = await pg.evaluate('scrollY'); q1 = await m.get_attribute('data-q'); L1 = await adim(pg)
+        await m.click(); await pg.wait_for_timeout(400)
+        check('sonuçlardan marka açılır: yeni adım, sayfanın başından', await pg.input_value('#q') == q1 and await adim(pg) == L1 + 1 and await pg.evaluate('scrollY') == 0, (q1, await pg.input_value('#q')))
+        await geri(pg)
+        check('geri: ana sayfa değil, önceki sonuçlar aynı yerde', await pg.input_value('#q') == 'sade' and await pg.locator('main [data-q]').count() > 0 and abs(await pg.evaluate('scrollY') - y0) <= 2, (await pg.input_value('#q'), await pg.evaluate('scrollY'), y0))
+        await geri(pg)
+        check('bir daha geri: ana sayfa', await ana_mi(pg))
+        await ara(pg, 'sade'); await bitti(pg); await pg.locator('main [data-q]').last.click(); await pg.wait_for_timeout(400)
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        check('← iki aramayı birden kapatır', await ana_mi(pg) and not (await durum(pg)).get('d'), await durum(pg))
+        await ara(pg, 'sade'); await bitti(pg); await pg.locator('main [data-q]').last.click(); await pg.wait_for_timeout(400)
+        await pg.click('#clear'); await pg.wait_for_timeout(500)
+        check('× da iki aramayı birden kapatır: ana sayfanın kendi adımında', await ana_mi(pg) and not (await durum(pg)).get('d'), await durum(pg))
+        # önceki sonuçsuz arama unutulur: sonra açılan markadan geri yine sonuçlara döner
+        await ara(pg, 'qqqxyz'); await bitti(pg); await ara(pg, 'bal'); await bitti(pg)
+        await pg.locator('main [data-q]').first.click(); await pg.wait_for_timeout(400); await geri(pg)
+        check('sonuçsuz bir aramanın ardından da geri, sonuçlara döner', await pg.input_value('#q') == 'bal', await pg.input_value('#q'))
+        await pg.click('#geri'); await pg.wait_for_timeout(400)
+        # aşağıdayken yazılan aramanın cevabı baştan görünür; geri gelince ana sayfa kaldığı yerde
+        await pg.evaluate('scrollTo(0, 700)'); await pg.wait_for_timeout(200); await ara(pg, 'sade')
+        check('sayfa aşağıdayken yazılan arama sonucu baştan gösterir', await pg.evaluate('scrollY') == 0, await pg.evaluate('scrollY'))
+        await pg.evaluate('scrollTo(0, 300)'); await pg.evaluate("document.querySelector('#q').dispatchEvent(new Event('input'))"); await pg.wait_for_timeout(300)
+        check('yazı değişmeden gelen klavye haberi sayfayı oynatmaz', await pg.evaluate('scrollY') == 300, await pg.evaluate('scrollY'))
+        await geri(pg)
+        check('geri: ana sayfa, kaldığı yerde', await ana_mi(pg) and abs(await pg.evaluate('scrollY') - 700) <= 1, await pg.evaluate('scrollY'))
+        await pg.evaluate('scrollTo(0, 0)'); await ara(pg, 'sade')
+        await pg.reload(); await pg.wait_for_selector('main [data-q]'); await pg.wait_for_timeout(300)
+        check('sayfa yenilenince arama yerinde kalır', await pg.input_value('#q') == 'sade')
+        await geri(pg)
+        check('yenilenen aramadan geri: ana sayfa', await ana_mi(pg), await pg.input_value('#q'))
+        # ürün aramasından Mekânlar'a geçilip geri dönülünce ürün sonuçları
+        await ara(pg, 'mantı'); await bitti(pg); n = await pg.locator('[data-mq]').count()
+        if n:
+            await pg.click('[data-mq]'); await pg.wait_for_timeout(400)
+            m1 = await pg.locator('.vn').count(); await geri(pg)
+            check('Mekânlar sekmesinden geri: Gıda sekmesindeki sonuçlar', m1 > 0 and await pg.input_value('#q') == 'mantı' and await pg.locator('#tabs [data-dom=gida][aria-pressed=true]').count() == 1, (m1, await pg.input_value('#q'), await pg.locator('#tabs').inner_html()))
+            await pg.click('[data-mq]'); await pg.wait_for_timeout(400); await bitti(pg); await pg.click('#yeni'); await pg.wait_for_timeout(500)
+            check('Mekânlar sekmesinden "Yeni arama": ürünlerin sekmesine döner', await pg.locator('#tabs [data-dom=gida][aria-pressed=true]').count() == 1 and not (await durum(pg)).get('d'), await durum(pg))
+        check('mekân bağlantılı bir ürün araması denendi', n == 1, n)
+        # sonuçlarda marka açıkken sekme değişirse o adım da kapanır: geri boşa gitmez
+        await ara(pg, 'pinar'); await bitti(pg); await pg.locator('main [data-brand]').first.click(); await pg.wait_for_timeout(300)
+        d1 = (await durum(pg)).get('d')
+        await pg.click('[data-dom=ilac]'); await pg.wait_for_timeout(500)
+        check('açık marka varken sekme: sekme değişir, marka adımı kapanır', await pg.locator('#tabs [data-dom=ilac][aria-pressed=true]').count() == 1 and (await durum(pg)).get('d') == d1 - 1 and await pg.input_value('#q') == 'pinar', (await durum(pg), d1))
+        await pg.click('[data-dom=gida]'); await pg.wait_for_timeout(300); await geri(pg)
+        check('ardından geri: ana sayfa', await ana_mi(pg), await pg.input_value('#q'))
+        # sonucu olmayan arama (yazım hatası) geri dönülecek yer değildir
+        await ara(pg, 'pinnarr'); await bitti(pg)
+        if await pg.locator('main [data-q]').count():
+            await pg.locator('main [data-q]').first.click(); await pg.wait_for_timeout(400)
+            await geri(pg)
+            check('yazım hatasından öneriye dokunulduysa geri doğrudan ana sayfa', await ana_mi(pg), await pg.input_value('#q'))
+        await ara(pg, 'pinar')
+
         # ---- C) "Yeni arama"
         await bitti(pg)
         await pg.evaluate("toast('Deneme bildirimi')"); await pg.wait_for_timeout(300)
@@ -183,37 +290,17 @@ async def main():
             check(f'{w}×{h} ekranda da sayfa sonunda binmez (ana sayfa, arama)', u1 == [] and u2 == [], (u1, u2))
         await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(250)
 
-        # ---- C2) esneyen "Yeni arama": kaydırırken yalnızca simge, durunca / yavaşlayınca yazı
+        # ---- C2) kaydırırken düğme yerinde ve aynı boyda; şerit yalnız düğmeyle birlikte
         await pg.evaluate('document.activeElement.blur()')
-        await pg.evaluate('scrollTo(0, 500)'); await pg.wait_for_timeout(500)
-        w0 = await genislik(pg)
-        check('dururken simge ve yazı birlikte', w0 >= 130, w0)
-        k = await pg.evaluate(KAYDIR, [28, 700])
-        check('hızla aşağı kaydırırken yalnızca simge (50 px yuvarlak)', k['dar'] and abs(k['w'] - k['h']) <= 1 and k['h'] >= 44, k)
-        check('daralmışken de adı "Yeni arama" (ekran okuyucu)', await pg.get_by_role('button', name='Yeni arama').count() == 1)
-        await pg.wait_for_timeout(500)
-        check('durunca yazı geri gelir', not await pg.evaluate("document.querySelector('#yeni').classList.contains('dar')") and await genislik(pg) >= 130, await genislik(pg))
-        k = await pg.evaluate(KAYDIR, [1, 800])
-        check('yavaşça aşağı kaydırırken açık kalır', not k['oldu'], k)
-        k = await pg.evaluate(KAYDIR, [-6, 800])
-        check('yavaşça yukarı çıkarken açık kalır', not k['oldu'], k)
-        k = await pg.evaluate(KAYDIR, [-30, 400])
-        check('hızla yukarı kaydırırken daralır', k['dar'], k)
-        await pg.wait_for_timeout(450)
-        k = await pg.evaluate(KAYDIR, [28, 400]); k2 = await pg.evaluate(KAYDIR, [2, 700])
-        check('hızlı kaydırma yavaşlayınca (durmadan) yazı geri gelir', k['dar'] and not k2['dar'] and k2['w'] >= 130, (k, k2))
-        await pg.evaluate('scrollTo(0, 3000)'); await pg.wait_for_timeout(400)
-        j = await pg.evaluate("""async () => { const kare = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-          scrollTo(0, 0); await kare(); scrollTo(0, 2600); await kare(); return document.querySelector('#yeni').classList.contains('dar'); }""")
-        check('sayfanın kendi sıçraması (başa dönüş) daraltmaz', not j)
+        await pg.evaluate('scrollTo(0, 500)'); await pg.wait_for_timeout(300)
+        k = await pg.evaluate("""async () => { const b = document.querySelector('#yeni'), olc = () => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }, ilk = olc(), t0 = performance.now(); let n = 0;
+          await new Promise(r => { const f = () => { scrollBy(0, 28); if (olc() !== ilk) n++; performance.now() - t0 < 600 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); }); return n; }""")
+        check('kaydırırken "Yeni arama" yerinden oynamıyor, boyu değişmiyor', k == 0, k)
+        await pg.evaluate('scrollTo(0, 0)'); await pg.wait_for_timeout(300)
+        check('ana sayfanın başında şerit de yok', (await pg.evaluate("getComputedStyle(document.body, '::after').content")) in ('none', 'normal'))
         j = await pg.evaluate("[[true, false], [false, true], [true, false]].map(h => { ustKenar(h.map(x => ({isIntersecting: x}))); return document.body.classList.contains('asagi'); })")
         check('sıçramada birlikte gelen haberlerin sonuncusu geçerlidir ("Yeni arama" kaybolmaz)', j == [True, False, True], j)
-        await pg.wait_for_timeout(300)
-        await pg.emulate_media(reduced_motion='reduce')
-        k = await pg.evaluate(KAYDIR, [28, 600])
-        check('"Hareketi azalt" açık telefonda hep açık durur', not k['oldu'] and k['w'] >= 130, k)
-        await pg.emulate_media(reduced_motion='no-preference')
-        await pg.evaluate('scrollTo(0, 0)'); await pg.wait_for_timeout(300)
+        await pg.evaluate('ustKenar([{isIntersecting: true}])'); await pg.wait_for_timeout(200)
         # ---- C3) bütün ekranların en altı (şifresiz telefon, iki ekran boyu)
         t = await pg.evaluate(TARA, SORGULAR)
         check(f'{t["n"]} ekranın hiçbirinde sayfa sonunda "Yeni arama"nın altında bir şey kalmıyor', t['n'] > 30 and t['kusur'] == [], t['kusur'])
@@ -239,6 +326,8 @@ async def main():
         await ara(pg, 'pinar'); await bitti(pg)
         v = await axe_ihlal(pg)
         check('erişilebilirlik: ← ve "Yeni arama" görünürken', not v, v)
+        x = await pg.evaluate(SERIT)
+        check('uygulamaya dönünce de şerit yerinde', SERIT_TAMAM(x), x)
         await ekran(pg, 'gezinti_arama')
         check('sayfa hatası yok', not pg.errs, pg.errs)
         await pg.context.close()

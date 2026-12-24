@@ -110,6 +110,7 @@ GN = [
 ]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'scripts'))
 from derle.mekan import GN_SOURCE, assign_numbers, build_venues   # noqa: E402
+from derle.yemek import ne_yenir   # noqa: E402
 ex = d['extras']
 ANK = os.path.join(os.path.dirname(YOL), 'ank_mekan.json')   # Ankara listesinin mekân ve otel bölümü (dondurulmuş kopya)
 if 'mekan' in ex:
@@ -119,6 +120,16 @@ else:
     ex.update(json.load(open(ANK, encoding='utf-8')))
 ex['mekanlar'] = build_venues(ex, GN)
 d['son_m'] = assign_numbers(ex['mekanlar'], None)   # kalıcı mekân numarası: notlar 'm|<numara>' anahtarıyla bağlı
+# "Ne yenir" örnekleri: kaynağı ve uyarısı olan, eski bilgi, dernek satırına dayanan, bütün ürünleri glutensiz, bozuk bağlantı
+no = {v['ad']: v['n'] for v in ex['mekanlar']}
+K = lambda ad, il, **k: dict({'n': [no[ad]], 'il': il, 'ad': ad}, **k)
+kalan = ne_yenir(ex['mekanlar'], [{'src': l['s'], 'cat': l['c'], 'brand': l.get('b'), 'kind': l['k']} for l in d['lines']], d['sources'], [
+    K('Mr. Dumpling Ataşehir', 'İstanbul', ne='Glutensiz mantı, pişi', uyari='Siparişte “glutensiz” diye belirtin', kaynak=[['Mekânın menüsü', 'https://ornek.test/menu', '2026-10']]),
+    K('Pizza Locale Alsancak', 'İzmir', ne='Glutensiz hamurla pizza', uyari='Ayrı fırın hâlâ var mı, sorun', kaynak=[['Gezi yazısı', 'https://ornek.test/yazi', '2022-01']]),
+    K('Alles Glutensiz', 'Ankara', ne='Ekmek, erişte', satis=1, liste=['ank', 'alles', ['ekmek', 'eriste']]),
+    K('Kırlangıç Glutensiz Cafe', 'İstanbul', ne='Yemek, atıştırmalık', tam=1, kaynak=[['Belediye haberi', 'https://ornek.test/haber', '2026-05']]),
+    K('Pisa Glutensiz Cafe', 'Çorum', uyari='Kapanmış olabilir; gitmeden arayın', kaynak=[['Bozuk kaynak', 'javascript:alert(1)', '2026-10']])])
+assert not kalan, kalan
 for k in ('chd_mekan', 'chd_kafe', 'mekan', 'otel'):
     ex.pop(k, None)
 d['sources']['gn'] = GN_SOURCE

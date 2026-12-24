@@ -148,6 +148,7 @@ details.key .legend{margin:8px 0 0}
 .empty{padding:18px 16px;color:var(--mut);font-size:15px}
 .sugg{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 16px}
 .sg{border:1px solid var(--line);background:var(--card);border-radius:999px;height:36px;padding:0 14px;font-weight:700;font-size:14px;cursor:pointer}
+.sugg .sg{position:relative}.sugg .sg::after{content:'';position:absolute;inset:-5px -3px}
 .back{display:inline-flex;align-items:center;gap:6px;border:0;background:none;font-weight:700;font-size:14px;padding:8px 0;cursor:pointer;min-height:44px;color:var(--mut)}
 .back svg{width:18px;height:18px}
 h2{font-size:24px;line-height:1.1;margin:6px 0 4px;letter-spacing:-.01em}
@@ -172,7 +173,7 @@ details.fold[open] summary::after{content:"–"}
 .wk .chg li{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}   /* özet: çok uzun satır ekranı kaplamasın */
 .loading{padding:40px 0;color:var(--mut);text-align:center;min-height:100vh}
 .moved{margin:2px 0 12px}
-.sig{margin:8px 0 calc(80px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--mut);letter-spacing:.01em}
+.sig{margin:8px 0 calc(var(--alt) + 26px);text-align:center;font-size:13px;color:var(--mut);letter-spacing:.01em}
 .rep{display:flex;align-items:center;gap:10px;margin:0 16px 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink);font-size:13.5px;line-height:1.4;text-decoration:none}
 .rep:hover{border-color:var(--mut)}.rep svg{width:17px;height:17px;flex:none;color:var(--mut)}.rep span{flex:1}.rep .rs{color:var(--mut)}
 .foot{margin-top:28px;font-size:12.5px;color:var(--mut);line-height:1.55}
@@ -330,22 +331,22 @@ html.modal{overflow:hidden}
 #geri:active{background:var(--soft)}
 body.icerde #geri{display:grid}
 body.icerde .search > svg{visibility:hidden}
-/* "Yeni arama": arama ve kategori sayfasında, ana sayfa kaydırılınca sağ altta (markette tek elle başparmağın ulaştığı yer); yazarken gizli.
-   Sayfa sonuna inildiğinde hiçbir şeyin üstüne binmesin diye imzanın (.sig) alt boşluğu düğmenin yüksekliği kadardır. */
-#yeni{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:19;display:none;align-items:center;height:50px;padding:0 15.5px;border:0;border-radius:25px;background-color:var(--cam-renk);background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%);-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);color:var(--bg);font:inherit;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.28),rgba(255,255,255,.85)),inset 0 -1px 0 light-dark(rgba(0,0,0,.25),rgba(0,0,0,.06)),0 10px 28px rgba(0,0,0,.24),0 2px 6px rgba(0,0,0,.12);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s var(--yay)}
+/* "Yeni arama": arama ve kategori sayfasında, ana sayfa kaydırılınca altta, ortada (markette tek elle başparmağın ulaştığı yer); yazarken gizli.
+   Düğme satırların üstüne binmez: altındaki şerit (::after) sayfanın zemin rengindedir, satırlar şeride girerken silikleşir (::before, 24 px;
+   orada görünen satıra dokunulabilir). Böylece bir satır ya işaretiyle birlikte görünür ya da hiç görünmez. --alt: şeridin boyu. Sayfa sonundaki imzanın (.sig)
+   alt boşluğu da bu kadardır. iPhone'da alttaki çizgiye (home) binmeyecek kadar yukarıda durur. */
+:root{--yb:max(14px,calc(env(safe-area-inset-bottom) - 10px));--alt:calc(var(--yb) + 56px)}
+#yeni{position:fixed;left:0;right:0;bottom:var(--yb);width:-webkit-max-content;width:max-content;margin:0 auto;z-index:19;display:none;align-items:center;gap:8px;height:48px;padding:0 20px 0 17px;border:0;border-radius:24px;background-color:var(--cam-renk);background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%);-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);color:var(--bg);font:inherit;font-size:15px;font-weight:700;letter-spacing:-.01em;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.28),rgba(255,255,255,.85)),inset 0 -1px 0 light-dark(rgba(0,0,0,.25),rgba(0,0,0,.06)),0 6px 18px rgba(0,0,0,.18),0 2px 6px rgba(0,0,0,.1);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s var(--yay)}
 #yeni svg{width:19px;height:19px;flex:none}
 #yeni:active{transform:scale(.94)}
 body:is(.icerde,.asagi):not(.yaziyor) #yeni{display:inline-flex;animation:yeniGel .22s cubic-bezier(.2,.8,.2,1)}
+body:is(.icerde,.asagi):not(.yaziyor)::after{content:'';position:fixed;left:0;right:0;bottom:0;z-index:18;height:var(--alt);background:var(--bg)}
+body:is(.icerde,.asagi):not(.yaziyor)::before{content:'';position:fixed;left:0;right:0;bottom:calc(var(--alt) - 1px);z-index:18;height:25px;background:linear-gradient(to top,var(--bg) 1px,transparent);pointer-events:none}
 @keyframes yeniGel{from{opacity:0;transform:translateY(10px) scale(.92)}}
-/* esneyen kutu: kaydırırken yalnızca simge (50 px yuvarlak), yavaşlayınca / durunca yazı geri gelir; genişlik içeriğe göre akar */
-#yeni .yz{display:grid;grid-template-columns:1fr;transition:grid-template-columns .28s cubic-bezier(.2,.7,.2,1)}
-#yeni .yz>span{min-width:0;overflow:hidden;white-space:nowrap;padding:0 4.5px 0 8px;transition:opacity .2s ease,padding .28s cubic-bezier(.2,.7,.2,1)}
-#yeni.dar .yz{grid-template-columns:0fr}
-#yeni.dar .yz>span{opacity:0;padding:0}
-@media (prefers-reduced-motion:reduce){#yeni .yz,#yeni .yz>span{transition:none}body:is(.icerde,.asagi):not(.yaziyor) #yeni{animation:none}}
+@media (prefers-reduced-motion:reduce){body:is(.icerde,.asagi):not(.yaziyor) #yeni{animation:none}}
 /* sayfa bir yeri kendisi gösterirken (eklenen satır, klavyeyle gezinme) o yer üstteki arama çubuğunun ya da alttaki düğme ve bildirimin altında kalmasın */
-html{scroll-padding-top:calc(var(--bar, 132px) + 8px);scroll-padding-bottom:calc(132px + env(safe-area-inset-bottom))}
-body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+html{scroll-padding-top:calc(var(--bar, 132px) + 8px);scroll-padding-bottom:calc(var(--alt) + 60px)}
+body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(var(--alt) + 6px)}
 /* cam desteklenmiyorsa düz zemin */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--cam:var(--card);--cam-alan:var(--soft)}.bar::before{background:var(--bg);-webkit-mask-image:none;mask-image:none}}
 /* iPhone'da Ayarlar > Erişilebilirlik > "Kontrastı Artır": cam yerine opak zemin ve belirgin çizgi */
@@ -358,10 +359,8 @@ body:is(.icerde,.asagi):not(.yaziyor) #toast{bottom:calc(80px + env(safe-area-in
 #ana{position:relative}#ana::after{content:'';position:absolute;inset:-4px -2px}
 /* pencere açılınca odak başlığa ya da forma gelebilir: koca bir halka çizilmesin (alanların kendi odak çizgisi var) */
 .sheet form:focus,.sheet h3[tabindex]:focus{outline:none}
-/* telefon yatayken: arama ve sekmeler tek satır (çubuk ekranın üçte biri yerine beşte birini kaplar) */
-@media (max-height:500px) and (min-width:600px){.bar > .wrap{display:flex;align-items:center;gap:10px}.bar .search{flex:1}.tabs{margin-top:0;flex:none}}
-/* çok dar ekranda ya da büyük yazıda "Yeni arama" yalnızca simge (adı ekran okuyucuda kalır) */
-@media (max-width:330px){#yeni .yz{grid-template-columns:0fr}#yeni .yz>span{opacity:0;padding:0}}
+/* telefon yatayken: arama ve sekmeler tek satır (çubuk ekranın üçte biri yerine beşte birini kaplar), alttaki şerit alçak */
+@media (max-height:500px) and (min-width:540px){:root{--yb:max(8px,calc(env(safe-area-inset-bottom) - 10px));--alt:calc(var(--yb) + 48px)}#yeni{height:44px}.bar > .wrap{display:flex;align-items:center;gap:10px}.bar .search{flex:1}.tabs{margin-top:0;flex:none}}
 /* bildirimde eylem ("Geri al"): dokunulabilir, 44 px */
 #toast.on.eylem{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:5px 5px 5px 16px}
 .tst-e{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:light-dark(rgba(255,255,255,.16),rgba(0,0,0,.08));color:inherit;font:inherit;font-weight:800;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -402,7 +401,7 @@ details.chd-more[open] summary::before{content:"–"}
 .il-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px calc(-1 * var(--pad)) 0;padding:2px var(--pad)}
 .il-row::-webkit-scrollbar{display:none}
 .il{flex:none;position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;background:var(--card);font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);cursor:pointer}
-.il::after{content:'';position:absolute;inset:-4px -3px}
+.il::after{content:'';position:absolute;inset:-5px -3px}
 .il span{font-size:12px;font-weight:600;color:var(--mut)}
 .il[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .il[aria-pressed=true] span{color:inherit;opacity:.65}
@@ -415,11 +414,19 @@ details.chd-more[open] summary::before{content:"–"}
 .vn-s{font-size:13px;color:var(--mut);font-weight:600}
 .vn-m{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12.5px;color:var(--mut)}
 .vn-tam{font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--okbg);color:var(--ok)}
+.vn-ye{margin:4px 0 0;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.vn-ye.yok,.vn-k{font-size:12.5px;color:var(--mut)}
+.vn-k{margin:0}.vn-k a{color:inherit;text-underline-offset:2px}
+.vn-u{display:flex;gap:6px;margin:1px 0 0;font-size:13px;line-height:1.4;color:var(--one)}
+.vn-u svg{width:15px;height:15px;flex:none;margin-top:2px}
 .vn-n{margin:2px 0 0;font-size:13.5px}
+.rh-b{margin:12px 0 2px!important;font-weight:800}.rh-b:first-child{margin-top:2px!important}
+.rh-b.iste{color:var(--ok)}.rh-b.sor{color:var(--one)}.rh-b.yeme{color:var(--no)}
+.rh ul{margin:0 0 4px;padding-left:18px}.rh li{margin:3px 0;line-height:1.45}
 .vn-ad{margin:0;font-size:12.5px;color:var(--mut);overflow-wrap:anywhere}
-.vn-x{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px}
+.vn-x{display:flex;flex-wrap:wrap;align-items:center;gap:10px 8px;margin-top:7px}
 .vn-b{position:relative;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;font-weight:700;color:var(--ink);text-decoration:none;white-space:nowrap}
-.vn-b::after{content:'';position:absolute;inset:-5px -3px}
+.vn-b::after{content:'';position:absolute;inset:-6px -3px}
 .vn-b svg{width:15px;height:15px;flex:none;color:var(--mut)}
 .vn-b:active{background:var(--soft)}
 .vn-src{display:inline-flex;gap:4px;margin-left:auto}
@@ -452,3 +459,8 @@ button.dg{cursor:pointer;-webkit-tap-highlight-color:transparent}button.dg:activ
 .bld .acts{justify-content:flex-start}.card.bld .acts{padding:0 16px 16px}.card.bld .err{padding:0 16px 12px}
 .fbody.bld .acts{margin-top:12px}.fbody.bld .acts:empty{display:none}
 .bld [aria-disabled=true]{opacity:.55;cursor:default}
+/* ---- doğal ürünler: et, sebze, bakliyat … kartı (yaprak işareti), sayfası ve ana sayfadaki kutusu */
+.yap{margin:0 0 4px;padding:0 0 0 18px;font-size:15px;line-height:1.45}.yap li{margin:0 0 6px;padding-left:2px}.yap li::marker{color:var(--mut)}
+.yap + .ls{margin-top:8px;border-top:1px solid var(--line);padding-top:6px}.yap + .ls .tx{font-size:13.5px;color:var(--mut)}.yap + .ls .cond{color:var(--ink)}
+.bdet > .small{margin:8px 0 10px}
+.dgt{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}.dgt .dot{width:38px;height:38px;background:var(--okbg);color:var(--ok)}.dgt .n,.dgt .s{display:block}

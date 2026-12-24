@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Yönlendirme, gezinti (geri hareketi, ana sayfaya dönüş), dokunma ve klavye olayları, açılış.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → dogal → tepki → bildirim → gorunum → baslat.
 // ---- yönlendirme
 let rotaHash = null;  // son çizilen ekranın adresi: bir geçişte ekran iki kez çizilmesin
 function route(){
@@ -10,6 +10,10 @@ function route(){
     st.view = 'dgs';
     if (st.dom !== st.pick){ st.dom = st.pick; drawTabs(); }
     out.innerHTML = degisenler();
+  } else if (hsh === 'k-dogal'){   // liste kategorisi değil, onun gibi açılır (dogal.js)
+    st.view = 'cat'; st.cat = null;
+    if (st.dom !== 'gida'){ st.dom = 'gida'; drawTabs(); }
+    out.innerHTML = dogalSayfa();
   } else if (hsh.startsWith('k-') && CAT[hsh.slice(2)]){
     st.view = 'cat'; st.cat = hsh.slice(2);
     const d = CAT[st.cat].d; if (d !== st.dom){ st.dom = d; drawTabs(); }
@@ -24,6 +28,8 @@ function route(){
 
 // ---- gezinti
 // Her ekran geçmişte bir adımdır: ana sayfa → arama {gk:'ara', q} → kategori #k-… {gk:'kat', q}; Değişenler #degisenler {gk:'dgs'}.
+// Sonuçlardan açılan marka da (yeni arama) ve satırına dokunulup açılan marka da ({…, ac: açık satırlar}) adımdır: geri hareketi
+// ana sayfaya değil, bir önceki sonuçlara ya da kategoriye, dokunulan yere döner.
 // d: ana sayfanın kaç adım üstünde olunduğu; y: o adımdan ayrılırken sayfanın kaydırma yeri (geri gelince aynı yer).
 // Böylece iPhone'da ekranın sol kenarından sağa kaydırınca (Android'de geri tuşuyla) bir önceki ekrana dönülür.
 // ←, başlık ve "Yeni arama" doğrudan ana sayfaya götürür; geride boşa giden adım bırakmaz.
@@ -31,18 +37,23 @@ if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 const DGS = '#degisenler';
 const YOL = () => location.pathname + location.search;
 const derin = () => (history.state && history.state.d) || 0;
-let tmr, geriT, simdiki = null, bizGeri = false, atla = false;
-function kaydir(y){ if (Math.round(window.scrollY) !== Math.round(y)) atla = true; window.scrollTo(0, y); }  // sayfanın kendi kaydırması
+let tmr, geriT, simdiki = null, bizGeri = false, donusY = 0, sekmeDonus = false, yIlk = null, yOdak = 0;
+const kaydir = y => window.scrollTo(0, y);
 function adimYaz(yeni, s, url){
   history[yeni ? 'pushState' : 'replaceState'](s, '', url);
   simdiki = {s: history.state, u: location.href};  // açık pencere varken gelen geri hareketini geri almak için
 }
 function adimAc(s, url){
-  adimYaz(false, Object.assign({}, history.state, {y: Math.round(window.scrollY)}), location.href);
-  adimYaz(true, Object.assign({d: derin() + 1}, s), url);
+  const o = history.state || {};
+  adimYaz(false, Object.assign({}, history.state, {y: Math.round(yIlk === null ? window.scrollY : yIlk)}), location.href);
+  yIlk = null;
+  adimYaz(true, Object.assign({d: derin() + 1}, o.onceDom ? {onceDom: o.onceDom} : {}, s), url);
 }
-function geriGit(n){  // sayfanın kendi istediği geri adımı; ekranı popstate çizer
-  bizGeri = true; clearTimeout(geriT); geriT = setTimeout(() => { bizGeri = false; if (dgsBekle){ dgsBekle = false; if (location.hash !== DGS) dgsAc(); } }, 1500);
+const sekmeSec = d => { st.pick = st.dom = d; lsSet('gk-dom', d); drawTabs(); };
+// ürün aramasından "Mekânlar sekmesinde gör" ile gelindiyse ana sayfaya dönerken ürünlerin sekmesi geri gelir
+const sekmeGeri = () => { const o = (history.state || {}).onceDom; if (o && o !== st.pick) sekmeSec(o); };
+function geriGit(n, y = 0){  // sayfanın kendi istediği geri adımı; ekranı popstate çizer, y: varınca durulacak yer
+  bizGeri = true; donusY = y; clearTimeout(geriT); geriT = setTimeout(() => { bizGeri = false; if (dgsBekle){ dgsBekle = false; if (location.hash !== DGS) dgsAc(); } }, 1500);
   history.go(-n);
 }
 function aramaYaz(q){
@@ -56,16 +67,41 @@ function aramaAdimi(){
     if (s.gk === 'ara' || location.hash) adimYaz(false, {gk: 'ara', q, d}, YOL());
     else adimAc({gk: 'ara', q}, YOL());
   } else if (s.gk === 'ara' || location.hash){
-    if (s.gk === 'ara' && d === 1) geriGit(1);  // arama silindi: ana sayfaya dönülür, geride boş adım kalmaz
+    if (s.gk === 'ara' && d > 0 && history.length > d) geriGit(d);  // arama silindi: ana sayfaya dönülür, geride boşa giden adım kalmaz
     else adimYaz(false, d ? {gk: 'ara', q: '', d} : null, YOL());
   }
+}
+// sonuçlardaki bir markaya, öneriye ya da son aramalardan birine dokunuldu: yeni adım, sayfanın başından.
+// Boş ya da hiç sonucu olmayan arama (yazım hatası) geri dönülecek yer değildir: üstüne yazılır
+function aramaAc(q){
+  clearTimeout(tmr);
+  const s = history.state || {};
+  if (s.gk === 'ara' && (!st.q.trim() || st.sonucsuz)) adimYaz(false, {gk: 'ara', q, d: s.d || 0}, YOL());
+  else adimAc({gk: 'ara', q}, YOL());
+  aramaYaz(q); route(); kaydir(0);
+}
+const satirBul = k => document.querySelector('[data-ob="' + CSS.escape(k) + '"], [data-brand="' + CSS.escape(k) + '"]');
+const yeri = e => { let y = 0; for (; e; e = e.offsetParent) y += e.offsetTop; return y; };   // sayfadaki yeri; belirme hareketi (transform) yanıltmasın
+// marka satırını aç ya da kapat. İlk açılan satır bir adım ekler, sonrakiler aynı adıma yazılır: geri hareketi hepsini kapatır.
+// Açık satır elle kapatılıp hiç açık kalmazsa o adım da geri alınır, sayfa yerinde kalır.
+// son, ust: en son dokunulan satır ve ekranda durduğu yer; geri gelince o satır yine orada durur (üstündekiler kapanınca yeri kayar)
+function satirAc(k){
+  const s = history.state || {}, y = window.scrollY, b0 = satirBul(k), kapandi = st.open.delete(k);
+  if (!kapandi) st.open.add(k);
+  const ac = [...st.open], iz = {ac, son: k, ust: b0 ? Math.round(yeri(b0) - y) : 0};
+  if (kapandi && !ac.length && s.ac) return geriGit(1, y);
+  if (s.ac) adimYaz(false, Object.assign({}, s, iz), location.href);
+  else if (s.gk && !kapandi) adimAc(Object.assign({}, s, iz, {d: derin() + 1}), location.href);   // adresle açılmış kategoride (adım yok) yalnız açılır
+  route(); kaydir(y);
+  const b = satirBul(k);
+  if (b) b.focus({preventScroll: true});   // ekran okuyucu dokunulan satırda kalsın
 }
 // ana sayfa: arama temizlenir, sayfanın başına gidilir
 function eveDon(){
   if (bizGeri) return;  // dönüş zaten yolda
   clearTimeout(tmr);
   if (st.q.trim()) recentSave(st.q);
-  aramaYaz('');
+  sekmeGeri(); aramaYaz('');
   const d = derin();
   if (d > 0 && history.length > d) return geriGit(d);
   if (location.hash || history.state) adimYaz(false, null, YOL());
@@ -133,12 +169,18 @@ window.addEventListener('popstate', () => {
     if (!kirli()) pencereler().forEach(p => p.close());
     return;
   }
-  const s = history.state || {};
+  const s = history.state || {}, cikan = (simdiki && simdiki.s) || {};
   simdiki = {s: history.state, u: location.href};
+  if (s.dom && s.dom !== st.pick) sekmeSec(s.dom);   // Mekânlar'dan ürün sonuçlarına dönüş
   if (biz && !s.gk && qi.value.trim()){ st.q = qi.value; aramaAdimi(); route(); return; }  // silip hemen yeniden yazmaya başladıysa
   aramaYaz(s.gk ? s.q || '' : '');
+  if (biz && sekmeDonus) st.noAuto = !!st.q;
+  sekmeDonus = false;
+  (s.ac || []).forEach(k => st.open.add(k));
   route();
-  kaydir(biz ? 0 : s.y || 0);
+  // açılan markalar kapandıysa (geri) ya da yeniden açıldıysa (ileri) son dokunulan satır ekranda durduğu yere gelir
+  const iz = biz ? {} : cikan.son && !s.ac && (cikan.d || 0) - (s.d || 0) === 1 ? cikan : s.son && s.y === undefined ? s : {}, sat = iz.son && satirBul(iz.son);
+  kaydir(biz ? donusY : sat ? yeri(sat) - iz.ust : s.y || 0);
   if (dgsBekle){ dgsBekle = false; dgsAc(); }
 });
 window.addEventListener('hashchange', () => { if (location.hash !== rotaHash && !dgsDisaridan()) route(); });
@@ -160,31 +202,19 @@ document.addEventListener('visibilitychange', () => {
 $('#geri').addEventListener('click', eveDon);
 $('#ana').addEventListener('click', e => { e.preventDefault(); eveDon(); });
 $('#yeni').addEventListener('click', () => { eveDon(); qi.focus(); });  // başparmağın ulaştığı yerde: aramayı temizle, klavyeyi aç
-// "Yeni arama" esner: kaydırırken yalnızca simge kalır (içeriği daha az kapatır); yavaşlayınca, durunca ya da
-// yavaşça yukarı çıkınca yazısı geri gelir. Hızlar px/ms; aradaki hızlarda olduğu gibi kalır (titremesin).
-// Hareketin azaltılmasını isteyen telefonda hep açık durur.
-const yeniB = $('#yeni'), azHareket = matchMedia('(prefers-reduced-motion: reduce)');
-let ySon = window.scrollY, tSon = 0, hiz = 0, durT;
-function esnet(dar){ if (yeniB.classList.contains('dar') !== dar) yeniB.classList.toggle('dar', dar); }
-window.addEventListener('scroll', () => {
-  const t = performance.now(), y = window.scrollY, dy = y - ySon, dt = t - tSon;
-  ySon = y; tSon = t;
-  clearTimeout(durT); durT = setTimeout(() => { hiz = 0; esnet(false); }, 200);  // durdu
-  if (atla || azHareket.matches || dt > 120 || Math.abs(dy) > 500){ atla = false; hiz = 0; return; }  // sayfanın kendi kaydırması ya da ilk hareket
-  hiz = hiz * 0.55 + dy / Math.max(dt, 8) * 0.45;  // yumuşatılmış hız: + aşağı, − yukarı
-  if (hiz > 0.45 || hiz < -0.9) esnet(true);
-  else if (hiz < 0.2 && hiz > -0.5) esnet(false);
-}, {passive: true});
 
 // ---- arama kutusu
 qi.addEventListener('input', () => {
+  if (qi.value === st.q) return;   // yazı değişmeden gelen haber (klavye kapanırken olabiliyor) sayfayı oynatmasın
+  // üst bölüm küçülmeden önceki yer: geri gelince oraya dönülür (kutuya dokununca tarayıcı sayfayı biraz kaydırabilir, o sayılmaz)
+  if (!document.body.classList.contains('searching')) yIlk = Math.abs(window.scrollY - yOdak) < 200 ? yOdak : window.scrollY;
   st.q = qi.value; st.noAuto = false; clearB.classList.toggle('on', !!st.q); st.open.clear();
   document.body.classList.toggle('searching', !!st.q.trim());
-  clearTimeout(tmr); tmr = setTimeout(() => { aramaAdimi(); route(); }, 90);
+  clearTimeout(tmr); tmr = setTimeout(() => { aramaAdimi(); yIlk = null; route(); kaydir(0); }, 90);   // cevap en üstteki karttır
 });
 qi.addEventListener('keydown', e => { if (e.key === 'Enter'){ recentSave(qi.value); qi.blur(); } });
 // yazarken alttaki "Yeni arama" gizlenir (klavyenin üstünde boşuna durmasın)
-qi.addEventListener('focus', () => document.body.classList.add('yaziyor'));
+qi.addEventListener('focus', () => { yOdak = window.scrollY; document.body.classList.add('yaziyor'); });
 qi.addEventListener('blur', () => {
   setTimeout(() => { if (document.activeElement !== qi) document.body.classList.remove('yaziyor'); }, 200);  // × düğmesinde göz kırpmasın
   if (st.q.trim()) recentSave(st.q);
@@ -192,8 +222,12 @@ qi.addEventListener('blur', () => {
 clearB.addEventListener('click', () => { recentSave(st.q); aramaYaz(''); aramaAdimi(); route(); qi.focus(); });
 // sekme seçimi: kullanıcının tercihi (kalıcı); o anki aramada otomatik geçiş yapılmaz
 function pickDom(d){
+  st.open.clear();
   st.pick = st.dom = d; st.noAuto = !!st.q; lsSet('gk-dom', d);
   drawTabs();
+  const s = history.state || {};
+  if (s.dom || s.onceDom) adimYaz(false, Object.assign({}, s, {dom: d, onceDom: undefined}), location.href);   // sekmeyi kendi seçti
+  if (s.ac && !location.hash){ sekmeDonus = true; return geriGit(1); }   // sonuçlarda açık marka vardı: adımı da kapanır
   if (location.hash){ const n = derin(); adimYaz(false, st.q.trim() || n ? {gk: 'ara', q: st.q, d: n} : null, YOL()); }  // kategori kapanır
   route();
 }
@@ -216,18 +250,23 @@ out.addEventListener('click', e => {
   if (t.dataset.dgs){ dgsAc(); return; }                                                 // "Tamamını gör" → Değişenler
   if (t.dataset.dgq){                                                                    // Değişenler'de satır: markası, kendi sekmesinde aranır; geri hareketi listeye döner
     const d = t.dataset.dgd; if (d && d !== st.pick){ st.pick = st.dom = d; lsSet('gk-dom', d); drawTabs(); }
-    adimAc({gk: 'ara', q: t.dataset.dgq}, YOL()); aramaYaz(t.dataset.dgq); route(); kaydir(0); return;
+    aramaAc(t.dataset.dgq); return;
   }
   if (t.dataset.sonsil){ lsSet(sonKey(), null); route(); return; }
   if (t.dataset.il){ st.il = t.dataset.il; lsSet('gk-il', st.il); route(); return; }   // mekânlar: şehir
-  if (t.dataset.mq){ pickDom('mekan'); kaydir(0); return; }                             // ürün aramasından mekânlar sekmesine
+  if (t.dataset.mq){                                                                    // ürün aramasından mekânlar sekmesine; geri hareketi ürün sonuçlarına döner
+    const once = st.pick;
+    adimYaz(false, Object.assign({}, history.state, {dom: once}), location.href);
+    adimAc({gk: 'ara', q: st.q}, YOL()); pickDom('mekan');
+    adimYaz(false, Object.assign({}, history.state, {dom: 'mekan', onceDom: once}), location.href);
+    kaydir(0); return;
+  }
   if (t.dataset.mn){ openMn(+t.dataset.mn); return; }                                    // mekân notu: gittik, güvenliydi / bize dokundu
-  if (t.dataset.cat){ adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); kaydir(0); return; }
-  if (t.dataset.back){ if (derin() > 0) history.back(); else eveDon(); return; }  // "Tüm kategoriler" / "Aramaya dön"
-  if (t.dataset.q){ qi.value = t.dataset.q; qi.dispatchEvent(new Event('input')); return; }
+  if (t.dataset.cat){ st.open.clear(); adimAc({gk: 'kat', q: st.q}, '#k-' + t.dataset.cat); route(); kaydir(0); return; }
+  if (t.dataset.back){ const n = (history.state || {}).ac ? 2 : 1; if (derin() >= n) history.go(-n); else eveDon(); return; }  // "Tüm kategoriler" / "Aramaya dön": açık satırın adımı da geçilir
+  if (t.dataset.q){ aramaAc(t.dataset.q); return; }
   if (t.dataset.dom){ pickDom(t.dataset.dom); return; }
-  if (t.dataset.brand){ st.open.add(t.dataset.brand); route(); return; }
-  if (t.dataset.ob){ const k = t.dataset.ob; st.open.has(k) ? st.open.delete(k) : st.open.add(k); out.innerHTML = catView(st.cat || k.split('|')[0], st.view !== 'cat'); return; }
+  if (t.dataset.brand || t.dataset.ob){ satirAc(t.dataset.brand || t.dataset.ob); return; }   // "Tüm kategoriler (9)" · kategorideki marka satırı
 });
 out.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('key')) st.keyOpen = e.target.open; }, true);
 const bar = $('#bar');
@@ -249,6 +288,11 @@ if (location.hash === DGS && !(history.state && history.state.gk)){  // altına 
   history.replaceState(null, '', YOL()); history.pushState({gk: 'dgs', d: 1}, '', DGS);
 }
 simdiki = {s: history.state, u: location.href};
+{ // sayfa yenilendiyse arama ve açık markalar yerinde kalır
+  const s = history.state || {};
+  if (s.gk && s.q) aramaYaz(s.q);
+  (s.ac || []).forEach(k => st.open.add(k));
+}
 // uygulama açıkken bildirime dokunuldu (service worker'ın iletisi)
 ekranAc = h => { if (h === DGS){ dgsAc(); dgsTazele(); } else { temizPencereler(); eveDon(); } };
 if (EKRAN){ ekranAc(EKRAN.hash); EKRAN = null; }
