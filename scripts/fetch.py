@@ -15,8 +15,10 @@ Kullanım:  python3 -I scripts/fetch.py <çıktı_klasörü> [--yalniz ist,ank,c
            <klasör>/fetch_report.json -> her sayfa için durum, süre, deneme sayısı
            --ham: Google Sites sayfalarının ham HTML'i de <klasör>/ham/ altına yazılır (hata ayıklama için)
 Alınamayan sayfa çıkışı bozmaz: update.py o sayfa için önceki sürümü kullanır ve durumu raporlar.
-İstanbul sitesi yavaş (istek başına 30-60 sn): uzun zaman aşımı, sıralı istek ve tekrar deneme.
-Çölyak Hastaları Derneği sitesinde robots.txt yok (404): kısıt tanımlanmamış; yine de haftada bir, sıralı
+İstanbul sitesi yavaş (istek başına 30-60 sn): uzun zaman aşımı, sıralı istek ve tekrar deneme. Bir site hiç yanıt vermezse
+öbürleri yine alınsın diye süre sınırlıdır: sayfa başına 10, toplam 45 dakika (iş akışının sınırı 60); ilk sayfası alınamayan
+sitenin kalan sayfaları bir kez denenir. Ankara (tek sayfa) önce alınır.
+Çölyak Hastaları Derneği sitesinde robots.txt yok (404): kısıt tanımlanmamış; yine de günde bir, sıralı
 ve aralıklı istenir.
 """
 import datetime
@@ -31,12 +33,12 @@ import urllib.request
 
 FIELDS = 'id,modified,modified_gmt,slug,link,title,content'
 SOURCES = {
+    'ank': ('https://www.colyakankara.org.tr', 2278, 'glutensiz-ilac-ve-yiyecek-listesi'),
     'ist_gida': ('https://colyak.org.tr', 8644, 'glutensiz-urunler'),
     'ist_ilac': ('https://colyak.org.tr', 8646, 'glutensiz-ilaclar'),
     'ist_kozmetik': ('https://colyak.org.tr', 9136,
                      'glutensiz-sabun-sampuan-cilt-agiz-bakim-dis-macunlari-makyaj-urunleri-vb'),
     'ist_takviye': ('https://colyak.org.tr', 8787, 'tibbi-gida-destekleri'),
-    'ank': ('https://www.colyakankara.org.tr', 2278, 'glutensiz-ilac-ve-yiyecek-listesi'),
 }
 CHD_BASE = 'https://www.colyakhastalaridernegi.com.tr/glutensiz-hayat/'
 CHD_SOURCES = {   # anahtar: (sayfa yolu, başlık)
@@ -48,20 +50,28 @@ CHD_SOURCES = {   # anahtar: (sayfa yolu, başlık)
 }
 TIMEOUT = 150
 ATTEMPTS = 3
-UA = 'Mozilla/5.0 (compatible; GlutensizKontrol/1.0; haftalik liste kontrolu)'
+SAYFA_SURE, TOPLAM_SURE = 10 * 60, 45 * 60   # sn
+SON = [None]   # bütün çekimin bitmesi gereken an (main başlatır)
+UA = 'Mozilla/5.0 (compatible; GlutensizKontrol/1.0; gunluk liste kontrolu)'
 
 
-def get_json(url):
+def kalan(basla):
+    """Bu sayfa için kalan süre (sn): sayfa ve toplam sınırın küçüğü."""
+    simdi = time.monotonic()
+    return min(basla + SAYFA_SURE, SON[0] or basla + SAYFA_SURE) - simdi
+
+
+def get_json(url, sure=TIMEOUT):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(req, timeout=max(1, min(TIMEOUT, sure))) as r:
         body = r.read()
     return json.loads(body.decode('utf-8'))
 
 
-def get_html(url):
+def get_html(url, sure=TIMEOUT):
     req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'text/html',
                                                'Accept-Language': 'tr-TR,tr;q=0.9'})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+    with urllib.request.urlopen(req, timeout=max(1, min(TIMEOUT, sure))) as r:
         return r.read().decode('utf-8', 'replace')
 
 
@@ -182,10 +192,14 @@ def fetch_gsite(key, path, title, ham_dir=None):
     url = CHD_BASE + urllib.parse.quote(path)
     link = CHD_BASE + path
     errors = []
+    basla = time.monotonic()
     for attempt in range(1, ATTEMPTS + 1):
+        if kalan(basla) <= 0:
+            errors.append('süre doldu')
+            break
         t0 = time.time()
         try:
-            html = get_html(url)
+            html = get_html(url, kalan(basla))
             if ham_dir:
                 with open(os.path.join(ham_dir, key + '.html'), 'w', encoding='utf-8') as f:
                     f.write(html)
@@ -203,7 +217,7 @@ def fetch_gsite(key, path, title, ham_dir=None):
         except Exception as e:
             errors.append(f'{url}: {type(e).__name__}: {e} ({round(time.time() - t0, 1)} sn)')
         if attempt < ATTEMPTS:
-            time.sleep(20 * attempt)
+            time.sleep(max(0, min(20 * attempt, kalan(basla))))
     return None, {'ok': False, 'errors': errors[-6:]}
 
 
@@ -212,17 +226,21 @@ def valid(page):
         isinstance(page['content'].get('rendered'), str) and page.get('modified')
 
 
-def fetch_one(base, pid, slug):
+def fetch_one(base, pid, slug, deneme=ATTEMPTS):
     """Önce sayfa kimliğiyle, olmazsa kısa adıyla (sayfa yeniden oluşturulmuşsa) dener."""
+    basla = time.monotonic()
     urls = [f'{base}/wp-json/wp/v2/pages/{pid}?_fields={FIELDS}',
             f'{base}/wp-json/wp/v2/pages?slug={slug}&_fields={FIELDS}',
             f'{base}/?rest_route=/wp/v2/pages/{pid}&_fields={FIELDS}']
     errors = []
-    for attempt in range(1, ATTEMPTS + 1):
+    for attempt in range(1, deneme + 1):
         for url in urls:
+            if kalan(basla) <= 0:
+                errors.append('süre doldu')
+                return None, {'ok': False, 'errors': errors[-6:]}
             t0 = time.time()
             try:
-                v = get_json(url)
+                v = get_json(url, kalan(basla))
                 if isinstance(v, list):
                     v = v[0] if v else None
                 if valid(v):
@@ -233,8 +251,8 @@ def fetch_one(base, pid, slug):
                 errors.append(f'{url}: HTTP {e.code} ({round(time.time() - t0, 1)} sn)')
             except Exception as e:   # zaman aşımı, bağlantı, JSON
                 errors.append(f'{url}: {type(e).__name__}: {e} ({round(time.time() - t0, 1)} sn)')
-        if attempt < ATTEMPTS:
-            time.sleep(30 * attempt)
+        if attempt < deneme:
+            time.sleep(max(0, min(30 * attempt, kalan(basla))))
     return None, {'ok': False, 'errors': errors[-6:]}
 
 
@@ -250,6 +268,8 @@ def main():
         os.makedirs(ham_dir, exist_ok=True)
     ist, chd, report = {}, {}, {}
     ank = None
+    SON[0] = time.monotonic() + TOPLAM_SURE
+    kapali = set()   # hiç yanıt alınamayan siteler
 
     def say(key, rep):
         state = f"tamam  {rep['seconds']:>6} sn  {rep['length']:>7} karakter  düzenleme {rep['modified']}" if rep['ok'] \
@@ -258,7 +278,9 @@ def main():
     for key, (base, pid, slug) in SOURCES.items():
         if only and key.split('_')[0] not in only:
             continue
-        page, rep = fetch_one(base, pid, slug)
+        page, rep = fetch_one(base, pid, slug, 1 if base in kapali else ATTEMPTS)
+        if not page:
+            kapali.add(base)
         report[key] = rep
         say(key, rep)
         if page:

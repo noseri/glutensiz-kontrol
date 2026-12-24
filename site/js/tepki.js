@@ -1,9 +1,9 @@
 // Glutensiz Kontrol — Tepkiler (beğendim, beğenmedim, favori) ve "bize dokundu" günlüğü.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- tepkiler ve "bize dokundu" günlüğü (kişisel: yalnızca şifresi girilmiş telefonda görünür)
 // Tepki: her kişinin bir ürüne beğendi / beğenmedi / favori tepkisi; değiştirilebilir.
 // Dokunma: "bize dokundu" olayları; her biri ayrı kayıt (tarih, kim, ne oldu, parti no).
-// Ürün anahtarı: dernek satırı 'u|<kalıcı numara>' (haftalık derleme verir; yazım değişse de korunur),
+// Ürün anahtarı: dernek satırı 'u|<kalıcı numara>' (derleme verir; yazım değişse de korunur),
 // Bizim listemiz ürünü 'b|<ilk kaydın id'si>' (düzeltmelerde değişmez).
 let TP = {rows: [], dok: [], byKey: new Map(), dokByKey: new Map()}, TPV = 0, KM = null;
 function setTp(rows, dok){
@@ -339,7 +339,7 @@ function tpHome(){
 }
 
 // ---- mekân notları: "gittik, güvenliydi" ve "bize dokundu" (kişisel; her ziyaret ayrı kayıt, kişi yalnız kendi kaydını siler)
-// Mekân anahtarı 'm|<kalıcı numara>' (haftalık derleme verir); kayıtta o anki ad ve yer de durur: mekân listeden çıksa da ne olduğu bilinir.
+// Mekân anahtarı 'm|<kalıcı numara>' (derleme verir); kayıtta o anki ad ve yer de durur: mekân listeden çıksa da ne olduğu bilinir.
 let MN = {rows: [], byKey: new Map()}, mnDlg = null, mnCur = null, mnS = {dokundu: false, dneden: null};
 function setMn(rows){
   MN = {rows: (Array.isArray(rows) ? rows : []).filter(r => r && /^m\|\d+$/.test(r.anahtar) && r.kisi && r.id != null &&

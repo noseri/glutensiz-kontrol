@@ -1,8 +1,8 @@
-name: Haftalık liste kontrolü
+name: Günlük liste kontrolü
 
 on:
   schedule:
-    - cron: '33 7 * * 1'   # her pazartesi 10:33 (Türkiye saati)
+    - cron: '33 7 * * *'   # her gün 10:33 (Türkiye saati); GitHub yoğunken bir iki saat gecikebilir
   workflow_dispatch:
     inputs:
       bildirim_testi:
@@ -11,6 +11,10 @@ on:
         default: false
       yalniz_cek:
         description: 'Yalnızca kaynakları çek, ham sayfaları sakla (derleme ve yayın yok; hata ayıklama için)'
+        type: boolean
+        default: false
+      onayla:
+        description: 'Şüpheli görünüp durdurulan değişikliği yayınla (dernek sayfasına bakıp gerçek olduğunu gördüyseniz)'
         type: boolean
         default: false
 
@@ -54,6 +58,8 @@ jobs:
 
       - name: Derle ve önceki listeyle karşılaştır
         if: ${{ !inputs.yalniz_cek }}
+        env:
+          GK_ONAY: ${{ inputs.onayla }}
         run: python3 -I scripts/update.py out/fetch/ank.json out/fetch/ist.json raw/pages.json site/data.json scripts/pipeline.py out/build out/fetch/chd.json
 
       - name: Analiz raporlarını çek (bilgi amaçlı)
@@ -69,7 +75,8 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
-          BIZIM_API: https://glutensiz-liste.noserinin-hesab.workers.dev   # kişisel kısmın sunucusu (haftalık şifreli yedek için)
+          BIZIM_API: https://glutensiz-liste.noserinin-hesab.workers.dev   # son kontrol tarihi ve haftalık şifreli yedek
+          BIZIM_SIFRE: ${{ secrets.ANAHTAR_1 }}   # sunucuya mayildiz olarak yazar
           YEDEK_SIFRE: ${{ secrets.ANAHTAR_1 }}   # sunucudan okuma ve yedeği şifreleme (mayildiz'in şifresi)
         run: bash scripts/apply.sh
 
@@ -87,7 +94,18 @@ jobs:
         if: steps.apply.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --ref main
+        run: for i in 1 2 3; do gh workflow run pages.yml --ref main && exit 0; sleep $((i * 20)); done; exit 1
+
+      # önceki bir adım düşse de çalışır: dünden kalan haber beklemesin
+      - name: Yayını ve telefon bildirimini denetle
+        if: ${{ !cancelled() && !inputs.yalniz_cek }}
+        env:
+          DEPLOY: ${{ steps.apply.outputs.deploy }}
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          BIZIM_API: https://glutensiz-liste.noserinin-hesab.workers.dev
+          BIZIM_SIFRE: ${{ secrets.ANAHTAR_1 }}
+        run: bash scripts/denetle.sh
 
       - name: Çalışma dosyalarını sakla (hata ayıklama için)
         if: always()

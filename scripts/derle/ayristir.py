@@ -72,6 +72,10 @@ def inline_subheading(line, domain):
     return None
 
 
+# "Üzerini Okuyacağımız Unilever … Markaları": başlık biçiminde değil düz paragraf olarak yazılsa da başlıktır (altındakiler onay değildir)
+OKUNACAK = re.compile(r'uzerini okuyacagimiz\b')
+
+
 def parse_ist_gida(page):
     rows = html_rows(page['content']['rendered'])
     lines, cat, heading, ctx, section = [], None, '', None, 'ok'
@@ -79,7 +83,7 @@ def parse_ist_gida(page):
     for i, r in enumerate(rows):
         t = r['text']
         n = norm(t)
-        if r['tag'] in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6'):
+        if r['tag'] in ('h1', 'h2', 'h3', 'h4', 'h5', 'h6') or OKUNACAK.match(n):
             nn = re.sub(r'\s+', ' ', n.replace(':', ' ')).strip()
             if nn in IST_SKIP_HEADINGS or not nn:
                 section = 'skip' if nn == 'dikkat onemli' else section
@@ -157,7 +161,7 @@ def parse_ist_simple(page, domain, default_cat):
                 started, heading = True, t
             continue
         if domain == 'kozmetik':
-            cid = canon_cat(t, 'kozmetik') if (r['bold'] > 0.6 or t.rstrip().endswith(':')) else None
+            cid = canon_cat(t, 'kozmetik') if (r['bold'] > 0.6 or t.rstrip().endswith(':') or OKUNACAK.match(n)) else None
             if cid:
                 cat, heading = cid, t
                 section = 'read' if cid == 'kozmetik-oku' else 'ok'

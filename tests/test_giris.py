@@ -11,9 +11,9 @@ async def main():
         # 1) şifresiz telefon
         x = await telefon(b)
         istekler = []
-        x.on('request', lambda r: istekler.append(r.url) if r.url.startswith(API) else None)
+        x.on('request', lambda r: istekler.append((r.method, r.url[len(API):], r.headers.get('authorization'))) if r.url.startswith(API) else None)
         await x.reload(); await x.wait_for_selector('.grid'); await x.wait_for_timeout(800)
-        check('şifresiz: sunucuya hiç istek gitmiyor', not istekler, istekler)
+        check('şifresiz: sunucuya yalnız son kontrolün tarihi sorulur (herkese açık /durum; şifre ve kişisel istek yok)', istekler == [('GET', '/durum', None)], istekler)
         check('şifresiz: Bizim listemiz ve Tepkilerimiz yok', await x.locator('.sec', has_text='Bizim listemiz').count() == 0 and await x.locator('.sec', has_text='Tepkilerimiz').count() == 0)
         check('şifresiz: renk anahtarında 4 renk (Bilgi dahil)', await x.locator('.kc').count() == 4)
         check('şifresiz: altta “Bizim listemiz · giriş” bağlantısı', await x.locator('[data-giris]').count() == 1)

@@ -1,12 +1,16 @@
 // Glutensiz Kontrol — Yönlendirme, gezinti (geri hareketi, ana sayfaya dönüş), dokunma ve klavye olayları, açılış.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- yönlendirme
 let rotaHash = null;  // son çizilen ekranın adresi: bir geçişte ekran iki kez çizilmesin
 function route(){
   if (!D) return;  // liste daha gelmedi
   rotaHash = location.hash;
   const hsh = rotaHash.slice(1);
-  if (hsh.startsWith('k-') && CAT[hsh.slice(2)]){
+  if (rotaHash === DGS){
+    st.view = 'dgs';
+    if (st.dom !== st.pick){ st.dom = st.pick; drawTabs(); }
+    out.innerHTML = degisenler();
+  } else if (hsh.startsWith('k-') && CAT[hsh.slice(2)]){
     st.view = 'cat'; st.cat = hsh.slice(2);
     const d = CAT[st.cat].d; if (d !== st.dom){ st.dom = d; drawTabs(); }
     out.innerHTML = catView(st.cat, false);
@@ -19,11 +23,12 @@ function route(){
 }
 
 // ---- gezinti
-// Her ekran geçmişte bir adımdır: ana sayfa → arama {gk:'ara', q} → kategori #k-… {gk:'kat', q}.
+// Her ekran geçmişte bir adımdır: ana sayfa → arama {gk:'ara', q} → kategori #k-… {gk:'kat', q}; Değişenler #degisenler {gk:'dgs'}.
 // d: ana sayfanın kaç adım üstünde olunduğu; y: o adımdan ayrılırken sayfanın kaydırma yeri (geri gelince aynı yer).
 // Böylece iPhone'da ekranın sol kenarından sağa kaydırınca (Android'de geri tuşuyla) bir önceki ekrana dönülür.
 // ←, başlık ve "Yeni arama" doğrudan ana sayfaya götürür; geride boşa giden adım bırakmaz.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+const DGS = '#degisenler';
 const YOL = () => location.pathname + location.search;
 const derin = () => (history.state && history.state.d) || 0;
 let tmr, geriT, simdiki = null, bizGeri = false, atla = false;
@@ -37,7 +42,7 @@ function adimAc(s, url){
   adimYaz(true, Object.assign({d: derin() + 1}, s), url);
 }
 function geriGit(n){  // sayfanın kendi istediği geri adımı; ekranı popstate çizer
-  bizGeri = true; clearTimeout(geriT); geriT = setTimeout(() => { bizGeri = false; }, 1500);
+  bizGeri = true; clearTimeout(geriT); geriT = setTimeout(() => { bizGeri = false; if (dgsBekle){ dgsBekle = false; if (location.hash !== DGS) dgsAc(); } }, 1500);
   history.go(-n);
 }
 function aramaYaz(q){
@@ -66,9 +71,36 @@ function eveDon(){
   if (location.hash || history.state) adimYaz(false, null, YOL());
   route(); kaydir(0);
 }
+// ---- Değişenler: ana sayfadaki "Tamamını gör" ya da bildirime dokunmak açar; o anki ekranın üstüne bir adım olarak gelir, geri hareketi oraya döner
+let dgsT = 0, dgsBekle = false;  // en son ne zaman istendi · ana sayfaya dönüş yoldayken istendiyse dönüş bitince açılır
+function dgsAc(){
+  dgsT = Date.now();
+  if (bizGeri){ dgsBekle = true; return; }
+  clearTimeout(tmr);
+  if (st.q.trim()) recentSave(st.q);
+  temizPencereler();
+  if (location.hash !== DGS){ adimAc({gk: 'dgs'}, DGS); aramaYaz(''); }  // önce adım: arama temizlenince sayfanın boyu, kaydırma yeri değişir
+  route(); kaydir(0);
+}
+// bildirimden gelindi: liste yeni değişmiş olmalı, elimizdeki eskiyse hemen tazele (30 dakikalık arayı bekleme)
+const dgsTazele = () => { if (D){ durumAl(); listeyiTazele(); } };
+// iPhone bildirimi service worker'a sormadan kendisi açabilir: uygulama açıkken adres dışarıdan #degisenler olur. O adım da bizim
+// yazdığımız gibi işaretlenir; yoksa geri hareketi ve ← nereye döneceğini bilemez.
+function dgsDisaridan(){
+  if (location.hash !== DGS || (history.state && history.state.gk)) return false;
+  const o = simdiki || {}, d = (o.s && o.s.d) || 0;
+  adimYaz(false, {gk: 'dgs', d: o.u === location.href ? d : d + 1}, location.href);
+  dgsT = Date.now(); if (bizGeri) dgsBekle = true;
+  clearTimeout(tmr);
+  if (st.q.trim()) recentSave(st.q);
+  temizPencereler(); aramaYaz('');
+  route(); kaydir(0); dgsTazele();
+  return true;
+}
 // açık pencereler: içinde bir şey değiştirildiyse (yazı, seçim, düğme) kendiliğinden kapanmaz
 const pencereler = () => [...document.querySelectorAll('dialog[open]')];
 const kirli = () => pencereler().some(p => p.dataset.kirli);
+const temizPencereler = () => { if (!kirli()) pencereler().forEach(p => p.close()); };  // yazılmış bir şey varsa pencere açık kalır, ekran arkasında değişir
 function kirlet(e){
   const p = e.target.closest && e.target.closest('dialog');
   if (p && (e.type !== 'click' || e.target.closest('button:not([data-kapat]), input, select, textarea, label, [role=option], [data-kat]'))) p.dataset.kirli = '1';
@@ -91,6 +123,7 @@ document.addEventListener('close', e => {
   }, 0);
 }, true);
 window.addEventListener('popstate', () => {
+  if (dgsDisaridan()) return;
   clearTimeout(tmr); clearTimeout(geriT);
   const biz = bizGeri; bizGeri = false;
   if (!biz && pencereler().length){
@@ -106,17 +139,21 @@ window.addEventListener('popstate', () => {
   aramaYaz(s.gk ? s.q || '' : '');
   route();
   kaydir(biz ? 0 : s.y || 0);
+  if (dgsBekle){ dgsBekle = false; dgsAc(); }
 });
-window.addEventListener('hashchange', () => { if (location.hash !== rotaHash) route(); });
+window.addEventListener('hashchange', () => { if (location.hash !== rotaHash && !dgsDisaridan()) route(); });
 // uygulamaya dönünce: 2 dakikadan uzun arka planda kaldıysa temiz ana sayfa (markette sıradaki ürüne hazır).
-// Kısa geçişlerde (mesaja bakıp dönmek) ekran olduğu gibi kalır.
+// Kısa geçişlerde (mesaja bakıp dönmek) ekran olduğu gibi kalır. Bildirime dokunup dönüldüyse açılan "Değişenler" silinmez
+// (bildirimin isteği ile uygulamanın öne gelmesi hangi sırayla gelirse gelsin). 30 dakikadan uzun aradan sonra son kontrol yeniden sorulur.
 const TAZE_MS = 120000;
 let gizlendi = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden'){ gizlendi = Date.now(); lsSet('gk-gizli', String(gizlendi)); return; }
-  const uzun = gizlendi && Date.now() - gizlendi > TAZE_MS;
+  const ara = gizlendi ? Date.now() - gizlendi : 0;
   gizlendi = 0;
-  if (!uzun || !D || kirli()) return;
+  showUpd();   // sunucuya ulaşılamasa da "kaç gün önce" doğru olsun
+  if (ara > DURUM_SIK && D) durumAl(); else durumTazele();
+  if (ara <= TAZE_MS || !D || kirli() || Date.now() - dgsT < 5000) return;
   pencereler().forEach(p => p.close());
   eveDon();
 });
@@ -173,8 +210,14 @@ out.addEventListener('click', e => {
     return;
   }
   const t = e.target.closest('button,[data-cat]'); if (!t) return;
+  if (t.dataset.bld){ bildirimTikla(t.dataset.bld); return; }  // en başta: iPhone bildirim iznini yalnız dokunuşun içinde sorar
   if (st.q.trim()) recentSave(st.q);  // sonuçla ilgilenildi: aramayı son aramalara ekle
   if (usClick(t)) return;
+  if (t.dataset.dgs){ dgsAc(); return; }                                                 // "Tamamını gör" → Değişenler
+  if (t.dataset.dgq){                                                                    // Değişenler'de satır: markası, kendi sekmesinde aranır; geri hareketi listeye döner
+    const d = t.dataset.dgd; if (d && d !== st.pick){ st.pick = st.dom = d; lsSet('gk-dom', d); drawTabs(); }
+    adimAc({gk: 'ara', q: t.dataset.dgq}, YOL()); aramaYaz(t.dataset.dgq); route(); kaydir(0); return;
+  }
   if (t.dataset.sonsil){ lsSet(sonKey(), null); route(); return; }
   if (t.dataset.il){ st.il = t.dataset.il; lsSet('gk-il', st.il); route(); return; }   // mekânlar: şehir
   if (t.dataset.mq){ pickDom('mekan'); kaydir(0); return; }                             // ürün aramasından mekânlar sekmesine
@@ -188,17 +231,27 @@ out.addEventListener('click', e => {
 });
 out.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('key')) st.keyOpen = e.target.open; }, true);
 const bar = $('#bar');
-const io = new IntersectionObserver(([en]) => {
-  bar.classList.toggle('stuck', !en.isIntersecting);
-  document.body.classList.toggle('asagi', !en.isIntersecting);  // sayfa kaydırıldı: altta "Yeni arama"
-}, {rootMargin:'-1px 0px 0px 0px'});
+// Sayfa hızla sıçrarsa tarayıcı birkaç haberi birlikte verir: geçerli olan sonuncusudur.
+function ustKenar(haber){
+  const kaydi = !haber[haber.length - 1].isIntersecting;
+  bar.classList.toggle('stuck', kaydi);
+  document.body.classList.toggle('asagi', kaydi);  // sayfa kaydırıldı: altta "Yeni arama"
+}
+const io = new IntersectionObserver(ustKenar, {rootMargin:'-1px 0px 0px 0px'});
 io.observe(document.querySelector('header.top'));
 // üstteki çubuğun yüksekliği: sayfanın kendisi bir yeri gösterirken o yer çubuğun altında kalmasın (html scroll-padding)
 if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--bar', bar.offsetHeight + 'px')).observe(bar);
 // iPhone uzun süre arka planda kalan uygulamayı kapatıp yeniden açabilir: o zaman da 2 dakikadan uzun aradan sonra
 // son ekran değil ana sayfa açılır. Tarayıcıda açılan kategori adresi (paylaşılan bağlantı) olduğu gibi kalır.
-if (STANDALONE && (location.hash || (history.state && history.state.gk)) && Date.now() - (+lsGet('gk-gizli') || 0) > TAZE_MS) history.replaceState(null, '', YOL());
+// İşaretsiz #degisenler'e dokunulmaz: uygulamayı bildirim açmıştır.
+if (STANDALONE && ((history.state && history.state.gk) || (location.hash && location.hash !== DGS)) && Date.now() - (+lsGet('gk-gizli') || 0) > TAZE_MS) history.replaceState(null, '', YOL());
+if (location.hash === DGS && !(history.state && history.state.gk)){  // altına ana sayfa adımı konur: geri hareketi ve ← ana sayfaya döner
+  history.replaceState(null, '', YOL()); history.pushState({gk: 'dgs', d: 1}, '', DGS);
+}
 simdiki = {s: history.state, u: location.href};
+// uygulama açıkken bildirime dokunuldu (service worker'ın iletisi)
+ekranAc = h => { if (h === DGS){ dgsAc(); dgsTazele(); } else { temizPencereler(); eveDon(); } };
+if (EKRAN){ ekranAc(EKRAN.hash); EKRAN = null; }
 // liste gelmeden önce sekmeleri ve üst bölümü çiz: liste gelince sayfa kaymasın
 drawTabs();
 out.innerHTML = recentRow() + legend() + '<div class="loading">Listeler yükleniyor…</div>';

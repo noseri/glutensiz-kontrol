@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Dernek listeleri: satır işaretleri, arama, marka kartları, kategori kutuları.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- satır işaretleri
 // Metin önce aynı uzunlukta sadeleştirilir (ı/i, ş/s, büyük harf); kalıplar tek yazımla yazılır, "HARİÇ" de "hariç" de bulunur.
 const HARF = {'ç':'c','ğ':'g','ı':'i','ö':'o','ş':'s','ü':'u','â':'a','î':'i','û':'u'};

@@ -1,9 +1,10 @@
 /**
  * Glutensiz Kontrol — "Bizim listemiz" sunucusu (Cloudflare Worker + D1)
  *
- * Hepsi şifre ister (Authorization: Bearer <şifre>); kişisel bilgi olduğu için okuma da dahil.
+ * GET /durum dışında hepsi şifre ister (Authorization: Bearer <şifre>); kişisel bilgi olduğu için okuma da dahil.
+ *   GET  /durum  → {kontrol, liste}: dernek sayfaları en son ne zaman kontrol edilebildi, hangi liste doğrulandı (herkese açık)
  *   GET  /ben    → bu şifre kimin?
- *   GET  /veri   → Bizim listemiz (listede ve çıkarılmış), tepkiler ve dokunma kayıtları: tek istekte
+ *   GET  /veri   → Bizim listemiz (listede ve çıkarılmış), tepkiler ve dokunma kayıtları, bildirim anahtarı: tek istekte
  *   POST /ekle   → ürün ekle   {alan, marka, urun, kategori?, dayanak, notu?}
  *   POST /cikar  → listeden çıkar {id}
  *   POST /kontrol → Bizim listemiz ürününü yeniden kontrol ettim {id} (paket yeniden okundu; kimin, ne zaman)
@@ -14,6 +15,12 @@
  *   POST /dokunma-sil → kendi dokunma kaydını sil {id}
  *   POST /mekan-notu     → mekân notu ekle {anahtar, tur: 'guvenli'|'dokundu', tarih?, neden?, notu?, mekan, yer?}
  *   POST /mekan-notu-sil → kendi mekân notunu sil {id}
+ *   POST /durum  → günlük kontrol tamamlandı {liste}: saati sunucu yazar
+ *   POST /duyur  → değişikliği telefonlara bildir {anahtar, baslik, metin}: aynı anahtar aynı telefona bir kez gider;
+ *                  yeniden çağrılınca yalnız alamayanlara denenir → {yeni, gonderildi, kalan, silinen}
+ *   POST /abone  → bu telefona bildirim gelsin {adres, p256dh, auth, cihaz?}
+ *   POST /abone-sil     → bu telefona bildirim gelmesin {adres}
+ *   POST /bildirim-dene → bu telefona deneme bildirimi {adres}; kayıt yoksa 404, sona ermişse silinir ve 410, gönderilemezse 502
  *   Ürün anahtarı: 'u|<numara>' dernek satırı (haftalık derlemenin verdiği kalıcı numara) ya da
  *   'b|<ilk kaydın id'si>' Bizim listemiz ürünü (düzeltmelerde değişmez).
  *   Mekân anahtarı: 'm|<numara>' (haftalık derlemenin verdiği kalıcı mekân numarası).
@@ -22,12 +29,16 @@
  * zamanı sunucunun saati belirler. Uygulamadan gelen bir ad ya da tarih hiç kullanılmaz.
  * Kayıtlar silinmez; veritabanındaki tetikleyiciler eklenme ve çıkarma kaydının sonradan
  * değiştirilmesini de engeller (bkz. schema.sql).
+ *
+ * Bildirimin şifrelenmesi ve gönderilmesi bildirim.js'tedir. Günde bir (cron) listelerin kontrol edilip edilemediğine bakılır.
  */
+
+import { acikAnahtar, aboneKaldir, adresUygun, anahtarUygun, duyur, gecikme, gonder } from './bildirim.js';
 
 const ALANLAR = new Set(['gida', 'ilac', 'kozmetik', 'takviye']);
 const DAYANAKLAR = new Set(['paket', 'uretici', 'analiz', 'deneyim', 'diger']);
-const SINIR = { marka: 60, urun: 120, kategori: 60, notu: 280, tmarka: 80, turun: 300, neden: 140, dnotu: 200, parti: 80, mekan: 120, yer: 80 };
-const ETIKET = { marka: 'Marka', urun: 'Ürün adı', kategori: 'Kategori', notu: 'Not', tmarka: 'Marka', turun: 'Ürün adı', neden: 'Neden', dnotu: 'Not', parti: 'Paket bilgisi', mekan: 'Mekân adı', yer: 'Yer' };
+const SINIR = { marka: 60, urun: 120, kategori: 60, notu: 280, tmarka: 80, turun: 300, neden: 140, dnotu: 200, parti: 80, mekan: 120, yer: 80, cihaz: 40, baslik: 80, metin: 600 };
+const ETIKET = { marka: 'Marka', urun: 'Ürün adı', kategori: 'Kategori', notu: 'Not', tmarka: 'Marka', turun: 'Ürün adı', neden: 'Neden', dnotu: 'Not', parti: 'Paket bilgisi', mekan: 'Mekân adı', yer: 'Yer', cihaz: 'Cihaz adı', baslik: 'Başlık', metin: 'Metin' };
 const DNEDEN = new Set(['bulasma', 'agir', 'baska', 'bilinmiyor']);  // dokunmanın olası nedeni
 const TSUTUN = 'anahtar, kisi, tepki, favori, neden, alan, marka, urun, zaman';
 const DSUTUN = 'id, anahtar, kisi, tarih, neden, notu, parti, alan, marka, urun, zaman';
@@ -151,6 +162,7 @@ async function govde(req) {
 
 // ---- işlemler
 async function veri(env) {
+  const anahtar = acikAnahtar(env);
   const [u, t, d, k, m] = await env.DB.batch([
     env.DB.prepare(`SELECT ${SUTUNLAR} FROM urunler ORDER BY id DESC`),
     env.DB.prepare(`SELECT ${TSUTUN} FROM tepkiler ORDER BY zaman DESC`),
@@ -161,7 +173,7 @@ async function veri(env) {
   const urunler = [], cikarilanlar = [];
   for (const r of u.results) (r.cikarildi ? cikarilanlar : urunler).push(r);
   return { zaman: new Date().toISOString(), urunler, cikarilanlar, tepkiler: t.results, dokunmalar: d.results, kontroller: k.results,
-    mekan_notlari: m.results };
+    mekan_notlari: m.results, bildirim: anahtar ? { anahtar } : null };
 }
 
 // ürün alanlarını denetle ve sadeleştir (ekleme ve düzeltmede ortak)
@@ -358,8 +370,86 @@ async function mekanNotuSil(req, env, ad) {
   return { silindi: id };
 }
 
+// ---- son kontrol: iki derneğin bütün sayfaları en son ne zaman kontrol edilebildi (okuması herkese açık)
+async function durumOku(env) {
+  return await env.DB.prepare('SELECT kontrol, liste FROM durum WHERE id = 1').first() || { kontrol: null, liste: null };
+}
+
+async function durumYaz(req, env) {
+  const g = await govde(req);
+  const liste = String(g.liste || '');   // data.json'ın "generated" değeri: 2026-12-22T11:53+03:00
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2}))?$/.test(liste) || isNaN(Date.parse(liste))) throw new Hata(400, 'Listenin tarihi okunamadı.');
+  const kontrol = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 16) + '+03:00';   // Türkiye saati
+  return await env.DB.prepare(
+    `INSERT INTO durum (id, kontrol, liste) VALUES (1, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET kontrol = excluded.kontrol, liste = excluded.liste RETURNING kontrol, liste`
+  ).bind(kontrol, liste).first();
+}
+
+// ---- telefon bildirimi (gönderim bildirim.js'te)
+async function duyuru(req, env) {
+  const g = await govde(req);
+  const anahtar = String(g.anahtar || '');
+  if (!/^[a-z0-9|:.-]{1,80}$/.test(anahtar)) throw new Hata(400, 'Duyurunun anahtarı geçersiz.');
+  const baslik = temizle(g.baslik, 'baslik', true);
+  const metin = String(g.metin || '').split('\n').map(s => temizle(s, 'metin', false)).filter(Boolean).join('\n');   // satır sonları kalır
+  if (!metin) throw new Hata(400, 'Metin boş olamaz.');
+  if (metin.length > SINIR.metin) throw new Hata(400, 'Metin en fazla ' + SINIR.metin + ' karakter olabilir.');
+  return await duyur(env, { anahtar, baslik, metin });
+}
+
+function telefonAdresi(g) {
+  try { return new URL(String(g.adres || '')).href; } catch { return ''; }
+}
+
+async function aboneOl(req, env, ad) {
+  const g = await govde(req);
+  if (!acikAnahtar(env)) throw new Hata(503, 'Bildirimler sunucuda henüz açılmamış.');
+  const adres = telefonAdresi(g), p256dh = String(g.p256dh || ''), auth = String(g.auth || '');
+  if (!adresUygun(adres, env)) throw new Hata(400, 'Bu telefonun bildirim adresi tanınmadı.');
+  if (!await anahtarUygun(p256dh, auth)) throw new Hata(400, 'Bu telefonun bildirim anahtarı okunamadı.');
+  const cihaz = temizle(g.cihaz, 'cihaz', false), zaman = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO aboneler (adres, p256dh, auth, kisi, cihaz, eklendi, guncellendi) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (adres) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, kisi = excluded.kisi,
+         cihaz = COALESCE(excluded.cihaz, aboneler.cihaz), guncellendi = excluded.guncellendi`
+    ).bind(adres, p256dh, auth, ad, cihaz, zaman, zaman),
+    // kişi başına en çok 10 telefon: en uzun süredir yenilenmeyen silinir
+    env.DB.prepare('DELETE FROM aboneler WHERE kisi = ?1 AND id NOT IN (SELECT id FROM aboneler WHERE kisi = ?1 ORDER BY guncellendi DESC, id DESC LIMIT 10)').bind(ad),
+  ]);
+  return { tamam: true };
+}
+
+async function aboneSil(req, env, ad) {
+  const g = await govde(req);
+  const r = await env.DB.prepare('DELETE FROM aboneler WHERE adres = ? AND kisi = ? RETURNING id').bind(telefonAdresi(g), ad).first();
+  return { silindi: !!r };
+}
+
+async function bildirimDene(req, env, ad) {
+  const g = await govde(req);
+  const a = await env.DB.prepare('SELECT id, adres, p256dh, auth FROM aboneler WHERE adres = ? AND kisi = ?').bind(telefonAdresi(g), ad).first();
+  if (!a) throw new Hata(404, 'Bu telefon bildirimlere kayıtlı değil.');
+  const r = await gonder(env, a, { anahtar: 'deneme|' + crypto.randomUUID(), baslik: 'Deneme bildirimi',   // her deneme ayrı görünsün
+    metin: 'Bildirimler bu telefonda çalışıyor. Listelerde bir ürün değişince haberiniz olur.' });
+  if (r.sonuc === 'gitti') return { gonderildi: true };
+  const ek = { neden: r.neden || 'HTTP ' + r.durum };   // tanı için; uygulama göstermez
+  if (r.sonuc === 'bitti') {
+    await aboneKaldir(env, a.id);
+    throw new Hata(410, 'Bu telefonun bildirim kaydı sona ermiş; bildirimleri yeniden açın.', ek);
+  }
+  throw new Hata(502, 'Bildirim gönderilemedi; biraz sonra yeniden deneyin.', ek);
+}
+
 export default {
-  async fetch(req, env) {
+  // Günde bir (wrangler.toml): listeler 72 saattir kontrol edilemediyse telefonlara haber verir.
+  async scheduled(olay, env) {
+    const d = gecikme((await durumOku(env)).kontrol, olay.scheduledTime);
+    if (d) await duyur(env, d, olay.scheduledTime);
+  },
+
+  async fetch(req, env, ctx) {
     const cors = corsBasliklari(req, env);
     const yol = new URL(req.url).pathname.replace(/\/+$/, '') || '/';
     if (req.method === 'OPTIONS') {
@@ -377,8 +467,9 @@ export default {
       if (req.method === 'GET' && yol === '/') return yanit({ ad: 'Glutensiz Kontrol · Bizim listemiz', durum: 'çalışıyor' }, 200, cors);
       const islem = req.method + ' ' + yol;
       if (!['GET /ben', 'GET /veri', 'POST /ekle', 'POST /cikar', 'POST /duzelt', 'POST /kontrol', 'POST /tepki', 'POST /dokunma', 'POST /dokunma-sil',
-        'POST /mekan-notu', 'POST /mekan-notu-sil'].includes(islem))
+        'POST /mekan-notu', 'POST /mekan-notu-sil', 'GET /durum', 'POST /durum', 'POST /duyur', 'POST /abone', 'POST /abone-sil', 'POST /bildirim-dene'].includes(islem))
         throw new Hata(404, 'Böyle bir adres yok.');
+      if (islem === 'GET /durum') return yanit(await durumOku(env), 200, cors);   // herkese açık: şifre de yavaşlatma da yok
       const ad = await kim(req, env);
       if (!ad) {
         await bekle(700); // tahmin denemelerini yavaşlat
@@ -394,6 +485,15 @@ export default {
       if (islem === 'POST /dokunma-sil') return yanit(await dokunmaSil(req, env, ad), 200, cors);
       if (islem === 'POST /mekan-notu') return yanit(await mekanNotu(req, env, ad), 201, cors);
       if (islem === 'POST /mekan-notu-sil') return yanit(await mekanNotuSil(req, env, ad), 200, cors);
+      if (islem === 'POST /durum') return yanit(await durumYaz(req, env), 200, cors);
+      if (islem === 'POST /duyur') {
+        const is = duyuru(req, env);
+        ctx.waitUntil(is.catch(() => {}));   // çağıran beklemeyi bırakırsa da başlayan gönderim ve kaydı tamamlansın
+        return yanit(await is, 200, cors);
+      }
+      if (islem === 'POST /abone') return yanit(await aboneOl(req, env, ad), 200, cors);
+      if (islem === 'POST /abone-sil') return yanit(await aboneSil(req, env, ad), 200, cors);
+      if (islem === 'POST /bildirim-dene') return yanit(await bildirimDene(req, env, ad), 200, cors);
       return yanit({ urun: await cikar(req, env, ad) }, 200, cors);
     } catch (e) {
       if (e instanceof Hata) return yanit({ hata: e.message, ...(e.ek || {}) }, e.durum, cors);

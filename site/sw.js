@@ -8,10 +8,12 @@
  *   Arka plandaki istek başarısız olursa "ag-yok", başarılı olursa "ag-var" iletisi gider (çevrimdışı göstergesi).
  * Yazı tipleri ve simgeler: önce önbellek.
  * “Bizim listemiz” sunucusu başka adreste olduğu için service worker ona karışmaz; uygulama kendi kopyasını saklar.
+ * Bildirim (Web Push): iOS 18.4 ve sonrası bildirimi buraya sormadan kendisi gösterir ve dokununca adresini kendisi açar;
+ *   aşağıdaki iki olay eski iOS ve Android/Chrome içindir.
  */
 const SURUM = '__SURUM__';   // yayında scripts/surum.sh ile damgalanır; her yayın kendi önbelleğini kurar
 const CACHE = 'gk-' + SURUM;
-const EKLER = ['app.css', 'js/temel.js', 'js/cevrimdisi.js', 'js/kisisel.js', 'js/ekle.js', 'js/veri.js', 'js/liste.js', 'js/tepki.js', 'js/gorunum.js', 'js/baslat.js'].map(f => './' + f + '?v=' + SURUM);
+const EKLER = ['app.css', 'js/temel.js', 'js/cevrimdisi.js', 'js/kisisel.js', 'js/ekle.js', 'js/veri.js', 'js/liste.js', 'js/tepki.js', 'js/bildirim.js', 'js/gorunum.js', 'js/baslat.js'].map(f => './' + f + '?v=' + SURUM);
 const SHELL = [
   './index.html',
   './data.json',
@@ -59,6 +61,50 @@ self.addEventListener('fetch', e => {
   e.respondWith(cacheFirst(req, true));
 });
 
+// ---- bildirim: içerik {"web_push": 8030, "notification": {title, body, tag, navigate}}
+self.addEventListener('push', e => {
+  if (e.notification) return;   // tarayıcı içeriği okudu, bildirimi kendisi gösterecek
+  e.waitUntil(bildir(e.data));
+});
+
+// İçerik boş ya da bozuk olsa da mutlaka bir bildirim gösterilir: iPhone, bildirimsiz gelen iletilerden sonra aboneliği iptal ediyor.
+async function bildir(veri) {
+  let n = null;
+  try { n = veri.json().notification; } catch (err) { /* aşağıda genel metin */ }
+  const yazi = (x, sinir) => (typeof x === 'string' ? x.trim().slice(0, sinir) : '');
+  n = n && yazi(n.title, 120) ? n : {title: 'Glutensiz Kontrol', body: 'Listeler değişmiş olabilir; bakmak için dokunun.'};
+  await self.registration.showNotification(yazi(n.title, 120), {
+    body: yazi(n.body, 600), lang: 'tr', tag: yazi(n.tag, 64) || 'liste', renotify: true, icon: './icons/icon-192.png',
+    data: {adres: kapsamda(n.navigate || './#degisenler')}
+  });
+}
+
+// bildirimin açacağı adres yalnız uygulamanın kendi adresleri olabilir; başkası gelirse ana sayfa
+function kapsamda(adres) {
+  const kok = self.registration.scope;
+  try {
+    const u = new URL(adres, kok).href;
+    if (u.startsWith(kok)) return u;
+  } catch (err) { /* okunamayan adres */ }
+  return kok;
+}
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(ekranAc(kapsamda((e.notification.data || {}).adres || './#degisenler')));
+});
+
+// uygulama açıksa öne getirilir ve hangi ekranı açacağı söylenir; açık değilse o adresle açılır
+async function ekranAc(adres) {
+  const cs = (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).filter(c => c.url.startsWith(self.registration.scope));
+  const c = cs.find(x => x.focused) || cs.find(x => x.visibilityState === 'visible') || cs[0];
+  if (c) {
+    c.postMessage({type: 'ac', hash: new URL(adres).hash});
+    try { await c.focus(); return; } catch (err) { /* öne getirilemedi: yeniden açılır */ }
+  }
+  await self.clients.openWindow(adres);
+}
+
 async function tell(msg) {
   const cs = await self.clients.matchAll({type: 'window'});
   cs.forEach(c => c.postMessage(msg));
@@ -66,10 +112,13 @@ async function tell(msg) {
 
 const imza = r => (r && (r.headers.get('etag') || r.headers.get('last-modified') || r.headers.get('content-length'))) || '';
 
-// sayfa: önce ağ, kısa bekleme; gecikirse telefondaki kopya
+// sayfa: önce ağ, kısa bekleme; gecikirse telefondaki kopya.
+// Her açılışta sunucuya sorulur (değişmediyse yalnız "aynı" yanıtı gelir): GitHub Pages sayfayı 10 dakika saklatır; yeni sürüm
+// yayınlanınca tarayıcının sakladığı eski sayfa yeni betiklerle karışır, ana sayfa çizilmezdi. Gezinti isteğinin ayarı
+// değiştirilemediği için sayfa adresiyle istenir; yönlendirme olursa eskisi gibi tarayıcıya bırakılır.
 async function page(e, req) {
   const cache = await caches.open(CACHE);
-  const net = fetch(req);
+  const net = fetch(req.url, {cache: 'no-cache', redirect: 'manual'});
   e.waitUntil(net.then(res => (res.ok && !res.redirected ? sakla(cache, res.clone()) : null)).catch(() => {}));
   let timer;
   const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), PAGE_TIMEOUT); });

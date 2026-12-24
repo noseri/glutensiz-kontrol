@@ -1,5 +1,5 @@
-// Glutensiz Kontrol — Görünümler: son aramalar, sekmeler, ana sayfa, renk anahtarı, arama sonuçları, kategori sayfası.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Glutensiz Kontrol — Görünümler: son aramalar, sekmeler, ana sayfa, renk anahtarı, Değişenler, arama sonuçları, kategori sayfası.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- son aramalar (telefonda saklanır; markette aynı ürüne tekrar bakmak tek dokunuş)
 const sonKey = () => st.pick === 'mekan' ? 'gk-son-m' : 'gk-son';
 function recentGet(){
@@ -37,24 +37,90 @@ function legend(){
     '</span><span class="kq">Renkler ne anlama geliyor?' + ICON.down + '</span></summary>' +
     '<div class="legend">' + rows.map(r => '<div class="lg ' + r[0] + '"><span class="dot" aria-hidden="true">' + r[1] + '</span><div><b>' + r[3] + '</b><span>' + r[4] + '</span></div></div>').join('') + '</div></details>';
 }
-// son 8 gün içinde liste değiştiyse ana sayfanın tepesinde göster
+// ---- değişiklikler: her gün için {date, added, removed, changed?}; changed: metni (e eski, t yeni), kategorisi (ec eski, c yeni) ya da
+// türü (ek eski, k yeni) değişen satır. k yalnız onay olmayan satırda yazılıdır: read, warn, note.
+// Her yerde aynı sıra: önce karar veren listeler (İstanbul ve Ankara), sonra bilgi (Çölyak Hastaları); içinde çıkarılan, değişen, eklenen.
+const DG_TUR = [{k: 'removed', ad: 'Çıkarıldı', im: '−', ic: ICON.half}, {k: 'changed', ad: 'Değişti', im: '±', ic: ICON.degis}, {k: 'added', ad: 'Eklendi', im: '+', ic: ICON.plus}];
+const dgAl = (es, k) => es.flatMap(e => Array.isArray(e[k]) ? e[k] : []).filter(x => x && x.s && x.t);
+const dgListe = (es, karar) => DG_TUR.flatMap(tur => dgAl(es, tur.k).filter(x => KAYNAK(x.s) === karar).map(x => ({x, tur})));
+const dgHepsi = es => dgListe(es, true).concat(dgListe(es, false));
+const dgGunler = () => (D.changes || []).filter(e => e && e.date && DG_TUR.some(tur => dgAl([e], tur.k).length));
+const dgSayi = es => [['added', 'eklendi'], ['removed', 'çıkarıldı'], ['changed', 'değişti']].map(([k, ad]) => [dgAl(es, k).length, ad]).filter(x => x[0]).map(([n, ad]) => '<b>' + n + '</b> ' + ad).join(' · ');
+// değişen satırda öteki metinde olmayan sözcükler kalın: uzun satırda farkı aramak gerekmesin (html: esc ya da decorate çıktısı)
+function dgFark(html, oteki){
+  const sozcuk = s => s.split(/\s+/).flatMap(w => norm(w).split(' ')).filter(Boolean), var_ = new Set(sozcuk(esc(oteki)));
+  let kalin = false;
+  return html.split(/(<[^>]+>|\s+)/).map(p => {
+    if (!p || p[0] === '<') return p;
+    const w = sozcuk(p); kalin = w.length ? w.some(x => !var_.has(x)) : kalin && !!p.trim();   // yalnız noktalama: önündeki sözcüğe uyar
+    return kalin ? '<b>' + p + '</b>' : p;
+  }).join('');
+}
+// geçerli metin kartlardaki işaretleriyle: şart altı çizili, gluten uyarısı kırmızı (eklenen satır onay değil uyarı da olabilir)
+const dgAyni = x => !x.e || norm(x.e) === norm(x.t);   // metin aynı; kategorisi ya da türü değişmiş
+const dgMetin = ({x, tur}) => tur.k === 'changed' && !dgAyni(x) ? '<s>' + dgFark(esc(x.e), x.t) + '</s> → ' + dgFark(decorate(x.t), x.e) : tur.k === 'removed' ? '<s>' + esc(x.t) + '</s>' : decorate(x.t);
+const dgKaynak = x => '<span class="src' + (x.s === 'chd' ? ' s-chd' : '') + '">' + esc(SRC[x.s] || x.s) + '</span>';
+// satırın yeri ve düz bir onay değilse ne olduğu: "Peynir", "Peynir → Yoğurt", "Çikolata · artık onaylı değil, etiketi okunacak"
+const DG_K = {read: 'etiketi okunacak', warn: 'uyarı', note: 'not'};
+const DG_KALKTI = {read: '“etiketi okunacak” bölümünden çıktı', warn: 'uyarısı kalktı'};   // "artık onaylı" denmez: karar, ürünün kendi satırındadır
+const dgNe = x => !x.ek ? DG_K[x.k] || '' : !x.k ? DG_KALKTI[x.ek] || '' : [x.ek === 'ok' && 'artık onaylı değil', x.k !== 'note' && DG_K[x.k]].filter(Boolean).join(', ');
+const dgKat = x => { const ad = c => (CAT[c] || {}).n || ''; return esc([!x.ec ? ad(x.c) : ad(x.ec) + (x.c === 'etiket-oku' ? '' : ' → ' + ad(x.c)), dgNe(x)].filter(Boolean).join(' · ')); };
+// kısa liste (ana sayfadaki kart, "Son değişiklikler"); uzun satırda eski metin yazılmaz, tamamı "Değişenler"de
+const dgKisaMetin = o => o.tur.k === 'changed' && !dgAyni(o.x) && (o.x.e + o.x.t).length > 160 ? dgFark(decorate(o.x.t), o.x.e) : dgMetin(o);
+const dgKisa = o => '<li>' + o.tur.im + ' ' + dgKaynak(o.x) + ' ' + dgKisaMetin(o) + (dgKat(o.x) ? ' <span class="cn">· ' + dgKat(o.x) + '</span>' : '') + '</li>';
+// "22 Aralık 2026"; aynı kartta birden çok gün varsa "16 – 22 Aralık 2026"
+function dgTarih(es){
+  const son = fmtDate(es[0].date), ilk = fmtDate(es[es.length - 1].date).split(' ');
+  if (son === ilk.join(' ')) return son;
+  return (son.endsWith(ilk.slice(1).join(' ')) ? ilk[0] : ilk.slice(0, 2).join(' ')) + ' – ' + son;
+}
+// son 8 gün içinde liste değiştiyse ana sayfanın tepesinde kısa özet; tamamı "Değişenler" ekranında
 function weekChanges(){
-  const e = (D.changes || [])[0];
-  if (!e || !(e.added.length + e.removed.length)) return '';
-  const age = (Date.now() - new Date(e.date + 'T12:00:00+03:00').getTime()) / 864e5;
-  if (!(age <= 8)) return '';
-  const row = (x, add) => '<li>' + (add ? '+' : '−') + ' <span class="src">' + SRC[x.s] + '</span> ' + (add ? esc(x.t) : '<s>' + esc(x.t) + '</s>') +
-    ((CAT[x.c] || {}).n ? ' <span class="cn">· ' + esc(CAT[x.c].n) + '</span>' : '') + '</li>';
-  const items = e.added.slice(0, 8).map(x => row(x, true)).join('') + e.removed.slice(0, 8).map(x => row(x, false)).join('');
-  const more = e.added.length > 8 || e.removed.length > 8 ? '<p class="more">Tamamı aşağıda, “Son değişiklikler” bölümünde.</p>' : '';
-  return '<div class="sec" role="heading" aria-level="2"><span>Bu hafta değişenler</span><span>' + fmtDate(e.date) + '</span></div>' +
-    '<div class="card wk"><p class="wk-h"><b>' + e.added.length + '</b> satır eklendi · <b>' + e.removed.length + '</b> satır çıkarıldı</p><ul class="chg">' + items + '</ul>' + more + '</div>';
+  const es = dgGunler().filter(e => (Date.now() - Date.parse(e.date + 'T12:00:00+03:00')) / 864e5 <= 8), hep = dgHepsi(es);
+  if (!hep.length) return '';
+  return '<div class="sec" role="heading" aria-level="2"><span>Bu hafta değişenler</span><span>' + dgTarih(es) + '</span></div>' +
+    '<div class="card"><div class="wk"><p class="wk-h">' + dgSayi(es) + '</p><ul class="chg">' + hep.slice(0, 6).map(dgKisa).join('') + '</ul></div>' +
+    '<button class="more" data-dgs="1">Tamamını gör' + (hep.length > 6 ? ' (' + hep.length + ')' : '') + '</button></div>';
+}
+// ---- "Değişenler" ekranı (#degisenler): kayıtlı bütün değişiklikler, gün gün
+// markanın adı: listelerde hiç ürünü kalmayan markanınki satırın kendisinden çıkarılır ("Ahmet ipek sucukları", ahmetipek → "Ahmet ipek")
+function dgMarka(x){
+  if (!x.b) return '';
+  if (BN[x.b]) return BN[x.b];
+  const w = x.t.split(/\s+/);
+  for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= Math.min(w.length, i + 6); j++){ const s = w.slice(i, j).join(' '); if (norm(s).replace(/ /g, '') === x.b) return s.replace(/[,;:]+$/, ''); }
+  return w.slice(0, 2).join(' ');
+}
+function dgSatir(o){
+  const {x, tur} = o, m = dgMarka(x), ic = '<span class="mk m-rd" aria-hidden="true">' + tur.ic + '</span><span class="dg-m"><span class="tx">' + dgMetin(o) + '</span><span class="dg-a">' +
+    dgKaynak(x) + '<span>' + tur.ad + (dgKat(x) ? ' · ' + dgKat(x) : '') + '</span></span></span>';
+  return '<li>' + (m ? '<button type="button" class="dg" data-dgq="' + esc(m) + '" data-dgd="' + esc((CAT[x.c] || {}).d || '') + '">' + ic + '</button>' : '<div class="dg">' + ic + '</div>') + '</li>';
+}
+// üst satırlar: listelerin ne kadar yeni olduğu ve (varsa) ekranda neyin eksik olduğu; durum değişince yalnız burası yenilenir
+let dgUstSon = '';
+function dgUst(){
+  const {gun, eski} = kontrolYasi(), dokun = dgHepsi(dgGunler()).some(o => o.x.b) ? ' Bir satıra dokununca o marka aranır.' : '';
+  const ek = cevrimdisi() ? 'İnternet yok; yeni değişiklikler bağlanınca görünür.' : yeniListeVar() ? 'Daha yeni bir liste var; alınınca burada görünecek.' : '';
+  return '<p class="small">' + (eski ? '<b class="dg-y">Bu listeler ' + gun + ' gündür kontrol edilemedi; paketi okuyarak alın.</b>' : 'Dernek listeleri her gün kontrol edilir.') + dokun + '</p>' +
+    (ek ? '<p class="small dg-y">' + ek + '</p>' : '');
+}
+function dgUstCiz(){
+  const el = $('#dgU'), h = el ? dgUst() : '';
+  if (el && h !== dgUstSon) el.innerHTML = dgUstSon = h;
+}
+function degisenler(){
+  const es = dgGunler(), grup = (ad, l) => l.length ? '<div class="dg-g" role="heading" aria-level="4">' + ad + '</div><ul class="ls">' + l.map(dgSatir).join('') + '</ul>' : '';
+  return '<button class="back" data-back="1">' + ICON.back + (derin() > 1 ? 'Geri' : 'Ana sayfa') + '</button><h2>Değişenler</h2>' +
+    '<div id="dgU" role="status">' + (dgUstSon = dgUst()) + '</div>' +
+    (es.length ? es.map(e => '<div class="sec" role="heading" aria-level="3"><span>' + fmtDate(e.date) + '</span><span class="dg-n">' + dgSayi([e]) + '</span></div><div class="card">' +
+      grup('İstanbul ve Ankara', dgListe([e], true)) + grup('Çölyak Hastaları (bilgi)', dgListe([e], false)) + '</div>').join('')
+      : '<div class="card"><div class="empty">Henüz değişiklik yok. Bir ürün çıkarılınca, değişince ya da eklenince burada gün gün görünür.</div></div>');
 }
 // sekmenin dayandığı iki listenin tarihi: bir yıldan eski liste kararı zayıflatır, sayfanın dibinde saklı kalmasın
 const LISTE_ADI = {gida:'Glutensiz Gıdalar', ilac:'Glutensiz İlaçlar', kozmetik:'Makyaj ve Bakım', takviye:'Tıbbi Gıda Destekleri'};
 function listeTarihi(dom, yalnizEski){
   const s = D.sources || {}, sf = [['İstanbul', ((s.ist || {}).pages || []).find(p => p.title === LISTE_ADI[dom])], ['Ankara', ((s.ank || {}).pages || [])[0]]].filter(x => x[1]);
-  const eski = p => (new Date(D.checked || D.generated) - new Date(p.modified)) / 864e5 > 365;
+  const eski = p => (new Date(kontrolTarihi()) - new Date(p.modified)) / 864e5 > 365;
   const e = sf.filter(x => eski(x[1]));
   if (!sf.length || (yalnizEski && !e.length)) return '';
   return '<p class="small yas">Liste tarihi: ' + sf.map(([ad, p]) => '<span' + (eski(p) ? ' class="eski"' : '') + '>' + ad + ' ' + fmtDate(p.modified) + '</span>').join(' · ') +
@@ -64,7 +130,7 @@ function home(){
   if (st.dom === 'mekan'){ out.innerHTML = venueHome(); return; }
   const cats = D.cats.filter(c => c.d === st.dom && (CATL[c.id] || []).some(l => l.k === 'ok' || (l.k === 'note' && l.af)));
   cats.sort((a, b) => a.n.localeCompare(b.n, 'tr'));
-  let h = recentRow() + legend() + listeTarihi(st.dom) + weekChanges() + tpHome() + usHome();
+  let h = recentRow() + legend() + listeTarihi(st.dom) + weekChanges() + (KIS() ? '<div id="bldK">' + bildirimKart() + '</div>' : '') + tpHome() + usHome();
   const af = afNotes(st.dom);
   if (st.dom === 'ilac') h += ilacFirms();
   h += '<div class="sec" role="heading" aria-level="2"><span>Kategoriler</span><span>' + cats.length + '</span></div><div class="grid">' + cats.map(catTile).join('') + '</div>';
@@ -190,18 +256,17 @@ function venueResults(q){
 function infoBlocks(){
   const s = D.sources;
   const src = ['ist', 'ank', 'chd', 'gn'].filter(k => s[k]).map(k => s[k].pages.map(p => '<a href="' + esc(p.url) + '" target="_blank" rel="noopener"><span><b>' + esc(k === 'chd' ? 'Çölyak Hastaları' : k === 'gn' ? 'Glutensiz Nokta' : s[k].city) + '</b> · ' + esc(p.title) + '</span><span>' + fmtDate(p.modified) + '</span></a>').join('')).join('');
-  const ch = D.changes || [];
-  const chHtml = ch.length ? ch.map(e => '<p><b>' + fmtDate(e.date) + '</b></p><ul class="chg">' +
-      e.added.slice(0, 40).map(x => '<li>+ <span class="src">' + SRC[x.s] + '</span> ' + esc(x.t) + '</li>').join('') +
-      e.removed.slice(0, 40).map(x => '<li>− <span class="src">' + SRC[x.s] + '</span> <s>' + esc(x.t) + '</s></li>').join('') + '</ul>').join('')
-    : '<p>İlk sürüm. Listeler bundan sonra her hafta otomatik kontrol edilecek; eklenen ve çıkarılan ürünler burada görünecek.</p>';
+  const ch = dgGunler();
+  const chHtml = ch.length ? ch.slice(0, 3).map(e => '<p><b>' + fmtDate(e.date) + '</b> · ' + dgSayi([e]) + '</p><ul class="chg">' + dgHepsi([e]).slice(0, 10).map(dgKisa).join('') + '</ul>').join('') +
+      '<p><button class="lnk" data-dgs="1">Tamamını gör</button></p>'
+    : '<p>Henüz değişiklik yok. Listeler her gün kontrol edilir; çıkarılan, değişen ve eklenen ürünler burada görünür.</p>';
   const inst = STANDALONE ? '' : '<details class="fold"><summary>Telefona uygulama gibi ekleyin</summary><div class="fbody">' +
       '<p><b>iPhone:</b> Safari’de açın → Paylaş düğmesi → <b>Ana Ekrana Ekle</b>.</p>' +
       '<p><b>Android:</b> Chrome’da açın → sağ üstteki menü → <b>Ana ekrana ekle</b> (ya da <b>Uygulamayı yükle</b>).</p>' +
       '<p class="small">Bir kez açtıktan sonra liste telefona kaydedilir; markette internet çekmese de arama çalışır. İnternet varken her açılışta güncel liste alınır.</p></div></details>';
-  return '<div class="sec" role="heading" aria-level="2"><span>Kaynaklar ve diğer bölümler</span></div>' + inst +
+  return '<div class="sec" role="heading" aria-level="2"><span>Kaynaklar ve diğer bölümler</span></div>' + inst + bildirimBolum() +
     '<details class="fold"><summary>Son değişiklikler</summary><div class="fbody">' + chHtml + '</div></details>' +
-    '<details class="fold"><summary>Kaynak listeler ve son güncelleme tarihleri</summary><div class="fbody"><div class="src-l">' + src + '</div><p class="small">Tarihler derneklerin sitesindeki sayfanın son düzenlenme tarihidir; Çölyak Hastaları Derneği sitesi tarih vermediği için onda içeriğin son değiştiği haftadır. İstanbul: Çölyakla Yaşam Derneği · Ankara: Çölyak Derneği · Çölyak Hastaları: Çölyak Hastaları Yardımlaşma ve Dayanışma Derneği (İstanbul).</p></div></details>' +
+    '<details class="fold"><summary>Kaynak listeler ve son güncelleme tarihleri</summary><div class="fbody"><div class="src-l">' + src + '</div><p class="small">Tarihler derneklerin sitesindeki sayfanın son düzenlenme tarihidir; Çölyak Hastaları Derneği sitesi tarih vermediği için onda değişikliğin görüldüğü gündür. İstanbul: Çölyakla Yaşam Derneği · Ankara: Çölyak Derneği · Çölyak Hastaları: Çölyak Hastaları Yardımlaşma ve Dayanışma Derneği (İstanbul).</p></div></details>' +
     '<details class="fold"><summary>Ek kaynaklar (bilgi amaçlı, onay yerine geçmez)</summary><div class="fbody">' +
       '<p><a href="https://www.dogaevinizde.com/gluten-analiz-raporlari" target="_blank" rel="noopener"><b>Gluten analiz raporları</b></a> · Doğa Evinizde. 18 markanın laboratuvar raporları (PDF). Listelerde de geçen markaların kartında “Analiz raporu var” bağlantısı görünür. Raporların çoğu parti bazlı değil; elinizdeki paketin raporu olmayabilir.</p>' +
       '<p><a href="https://guvenilirgida.tarimorman.gov.tr/gkd" target="_blank" rel="noopener"><b>Taklit veya tağşiş yapılan gıdalar</b></a> · Tarım ve Orman Bakanlığı. Site otomatik taramaya kapalı olduğu için burada izlenmiyor; marka adıyla elle aranabilir ya da Bakanlığın Güvenilir Gıda uygulamasından bakılabilir.</p>' +
@@ -213,7 +278,7 @@ function infoBlocks(){
       '<p><b>Buğdaylı olabilen türlerde daha sıkıdır.</b> Un, ekmek, bisküvi, makarna, bira gibi ürünlerde liste yalnız “glutensiz” yazan çeşidi onaylıyorsa kart sarıdır: “Yalnız paketinde glutensiz yazan çeşidi”. Liste tek bir ürünü adıyla onaylıyorsa markanın öteki ürünleri onaylı sayılmaz.</p>' +
       '<p><b>Çeşidin adı listede yoksa</b> (“eker süzme yoğurt”) ama dernekler markanın o türdeki bütün ürünlerini onaylıyorsa kart sarıdır: “Çeşidin adı listede yazmıyor”, paketi okuyarak alın. Dernek o türde bütün markalara izin veriyorsa (maden suyu, tereyağı) o not gösterilir.</p>' +
       '<p><span class="kbd">Yeşil çift tik</span>: aynı ürün (ya da markanın o kategorideki tüm ürünleri) diğer listede de var. <span class="kbd">Sarı çizgi</span>: marka diğer listede var ama bu ürün yok. <span class="kbd">Sarı tik</span>: yalnızca bu listede. <span class="kbd">Göz</span>: onay değil, “etiketi okunarak alınacak” firmalar. <span class="kbd">Kırmızı üçgen</span>: listede gluten uyarısı. <span class="kbd">Kırmızı daire</span>: satır aradığınız ürünü hariç tutuyor.</p>' +
-      '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her pazartesi kontrol edilir; son kontrol 2 haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
+      '<p>Eşleştirme temkinlidir: emin olamadığında “tek listede” der. Her satır listedeki orijinal metindir; altı çizili ifadeler koşul (hariç, sadece, etiketi okuyun), kırmızı ifadeler gluten uyarısıdır. Listeler her gün kontrol edilir; son kontrol bir haftadan eskiyse (ör. uzun süre internetsiz kalındıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.</p>' +
       (KIS() ? '<p><span class="kbd">Mavi yer imi</span>: “Bizim listemiz”, yani sizin eklediğiniz ürünler. Dernek onayı değildir ve yeşil/sarı/kırmızı kararı değiştirmez. Kimin eklediğini telefondaki ekleme şifresi, tarihi sunucunun saati belirler; kayıt sonradan değiştirilemez. Listeden çıkarılan ürünler “Geçmiş” bölümünde kimin, ne zaman çıkardığıyla birlikte kalır. Elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar; paketi okuyup “Kontrol ettim”e dokunduğunuzda kimin, ne zaman kontrol ettiği yazılır.</p>' : '') +
       (KIS() ? '<p><span class="kbd">Tepkiler</span>: bir ürün satırına dokunarak beğendim, beğenmedim ya da favori diyebilirsiniz; satırda baş harflerle görünür, ana sayfada “Tepkilerimiz” altında toplanır; “İkimiz de” ikinizin de beğendiklerini gösterir. Tat bilgisi güvenlik kararını değiştirmez.</p><p><span class="kbd">Bize dokundu</span>: listede olsa bile rahatsızlık yapan ürün için tarih, ne olduğu, olası neden (çapraz bulaşma mı, gluten dışı bir şey mi ağır geldi) ve paket bilgisiyle (parti no, son kullanma tarihi, üretici) kayıt tutulur; ürünün ve markanın yanında ikinizde de uyarı olarak görünür. Kendi kaydınızı silebilirsiniz.</p><p>Bu bölümler yalnızca şifresi girilmiş telefonlarda görünür; herkese açık sayfada ve depoda yer almaz.</p>' : '') +
       '</div></details>' +

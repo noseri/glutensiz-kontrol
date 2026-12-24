@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Derleme: sayfalardan data.json'a; kalıcı ürün numaraları (u) ve haftalık değişiklik kaydı.
+"""Derleme: sayfalardan data.json'a; kalıcı ürün numaraları (u) ve değişiklik kaydı.
 
 İki dernek listesi (İstanbul: Çölyakla Yaşam, Ankara: Çölyak Derneği) birbiriyle eşleştirilir ve yeşil/sarı kararı
 onlardan çıkar. Üçüncü liste (Çölyak Hastaları Derneği, İstanbul) BİLGİ amaçlıdır: satırları ayrıca işlenir, iki
@@ -8,6 +8,7 @@ iki listedeki aynı ürünün satırı çelişkili olarak işaretlenir ('x'), ö
 """
 import datetime
 import re
+from collections import Counter, defaultdict
 
 from .metin import fuzzkey, norm, stem, tr_title
 from .kategoriler import AYRI, BUGDAYLI, CAT, CAT_WORDS, CAUTION_RX, GENERIC_WORDS, HAMMADDE, SAYAR, TUR, TUR_SOZ, UNLU, UNLU_TUR, WARN_RX
@@ -38,7 +39,7 @@ PAGE_TITLES = (('ist_gida', 'ist', 'Glutensiz Gıdalar'), ('ist_ilac', 'ist', 'G
                ('chd_mekan', 'chd', 'Glutensiz Mekânlar'))
 CHD_KEYS = ('chd_gida', 'chd_icecek', 'chd_ilac', 'chd_kafe', 'chd_mekan')
 
-def build(pages, prev=None):
+def build(pages, prev=None, onceki=None):
     lines = []
     lines += parse_ist_gida(pages['ist_gida'][0])
     lines += parse_ist_simple(pages['ist_ilac'][0], 'ilac', 'ilac')
@@ -189,7 +190,7 @@ def build(pages, prev=None):
             {k: v['pages'] for k, v in srcs.items()} == {k: v['pages'] for k, v in prev['sources'].items()}:
         data['changes'] = prev.get('changes', [])   # liste aynı, yalnız okuyucu değişti: "bu hafta değişenler"e yazılmaz
     else:
-        data['changes'] = diff_changes(data, prev)
+        data['changes'] = diff_changes(data, prev, onceki)
     data['checked'] = data['generated']
     return data, lines
 
@@ -533,20 +534,104 @@ def assign_uids(out_lines, prev, brands, cat_domain):
     return son
 
 
-def diff_changes(new, prev):
+def diff_changes(new, prev, onceki=None):
+    """Listede çıkarılan, eklenen ve değişen satırlar; önceki kayıtların başına eklenir.
+
+    onceki: önceki sayfaların BUGÜNKÜ kodla derlenmişi (update.py verir). Verilirse onunla karşılaştırılır: okuyucu kodu değişince
+    bir satırın kategorisi ya da metni farklı çıkarsa bu, derneğin yaptığı bir değişiklik gibi telefonlara bildirilmesin.
+    """
     history = list(prev.get('changes', [])) if prev else []
     if not prev:
         return history
-    known = set((prev.get('sources') or {}).keys()) or {'ist', 'ank'}
+    known = set((prev.get('sources') or {}).keys()) or {'ist', 'ank'}   # önceki listede hiç olmayan kaynak (yeni eklenen dernek) değişiklik sayılmaz
+    a, b = karsilastirilan(onceki or prev, known), karsilastirilan(new, known)
 
-    def keyset(d):   # önceki listede hiç olmayan kaynak (yeni eklenen dernek) değişiklik sayılmaz
-        return {(l['s'], norm(l['t'])): l for l in d['lines'] if l['k'] in ('ok', 'read', 'warn') and l['s'] in known}
-    a, b = keyset(prev), keyset(new)
-    added = [b[k] for k in b.keys() - a.keys()]
-    removed = [a[k] for k in a.keys() - b.keys()]
-    if added or removed:
-        entry = {'date': new['generated'][:10],
-                 'added': [{'s': l['s'], 't': l['t'], 'c': l['c']} for l in added][:400],
-                 'removed': [{'s': l['s'], 't': l['t'], 'c': l['c']} for l in removed][:400]}
+    # u: satırın kalıcı numarası, b: marka, k: tür (onaylı satırda yazılmaz); değişende e: eski metin, ec: eski kategori, ek: eski tür
+    def kayit(l):
+        return {k: l[k] for k in ('s', 't', 'e', 'c', 'ec', 'k', 'ek', 'u', 'b') if l.get(k) and not (k == 'k' and l[k] == 'ok')}
+    sira = {'ist': 0, 'ank': 1, 'chd': 2}
+
+    def dizi(ls):    # karar veren listeler önce; aynı girdiden hep aynı sıra
+        return [kayit(l) for l in sorted(ls, key=lambda l: (sira.get(l['s'], 9), l['c'], norm(l['t']), l['t'], l['k']))][:400]
+    added, removed, changed = degisenler([b[k] for k in b.keys() - a.keys()], [a[k] for k in a.keys() - b.keys()],
+                                         dict(prev.get('brands') or {}, **(new.get('brands') or {})))
+    if added or removed or changed:
+        entry = {'date': new['generated'][:10], 'added': dizi(added), 'removed': dizi(removed)}
+        if changed:
+            entry['changed'] = dizi(changed)
         history = [entry] + history
     return history[:12]
+
+
+def karsilastirilan(d, known):
+    """(liste, kategori, tür, metin) → satır.
+
+    Kategori ve tür de anahtardadır: aynı ad birçok kategoride geçer ("Sek" kefirde, ayranda, sütte); yalnız kefirden çıkarılırsa ya da
+    bir ürün "okumadan almayınız" bölümüne taşınırsa değişiklik görülsün. Karar veren iki listenin notları ("Tüm markalar serbesttir",
+    "ambalaj üzerini okuyunuz") ve şartlı başlıkları ("BALIK : (işlenmemiş olması koşuluyla)") da birer satırdır (tür: note).
+    """
+    r, notlar, heads = {}, defaultdict(set), d.get('heads') or []
+    for l in d['lines']:
+        if l['s'] in known and (l['k'] in ('ok', 'read', 'warn') or (l['k'] == 'note' and l['s'] != 'chd')):
+            n = norm(l['t'])
+            r[(l['s'], l['c'], l['k'], n)] = l
+            if l['k'] == 'note' and n:
+                notlar[(l['s'], l['c'])].add(n)
+    for s, c, h in {(l['s'], l['c'], l['h']) for l in d['lines'] if l['s'] in known and l['s'] != 'chd' and l.get('h', len(heads)) < len(heads)}:
+        t, n = heads[h], norm(heads[h])
+        if ('(' in t or baslik_kosulu(t)) and not any(x in n for x in notlar[(s, c)]):   # başlığın içindeki not ayrıca satırsa iki kez yazılmaz
+            r.setdefault((s, c, 'note', n), {'s': s, 'c': c, 'k': 'note', 't': t})
+    return r
+
+
+def degisenler(added, removed, brands):
+    """Değişen satırları eklenen ve çıkarılanlardan ayırır: "Sakıpağa Labne" → "Sakıpağa Labne (light hariç)" ne eklemedir ne çıkarma.
+
+    1. Metni aynı kalıp kategorisi ya da türü değişen satır (listede başka yere taşınmış); aynı metin birden çok yerdeyse eşleştirilmez.
+    2. Aynı liste, aynı kategori ve aynı markada: kalıcı numarası aynı kalan, parantez dışı metni aynı olan (şart eklenmiş ya da
+       kalkmış) ya da sözcüklerinin en az yarısı ortak olan satırlar. İki adaydan hangisi olduğu belli değilse eşleştirilmez.
+    """
+    def oz(l):
+        cekirdek = norm(re.sub(r'\([^)]*\)?', ' ', l['t']))
+        marka = set(norm(brands.get(l.get('b'), '') or '').split())
+        return cekirdek, {w for w in norm(l['t']).split() if len(w) > 1 and w not in marka}
+
+    def puan(x, y):
+        if (x['s'], x['c'], x.get('b')) != (y['s'], y['c'], y.get('b')):
+            return 0
+        if x.get('u') and x.get('u') == y.get('u'):
+            return 3
+        (cx, wx), (cy, wy) = o[id(x)], o[id(y)]
+        if cx and cx == cy:
+            return 2
+        return len(wx & wy) / len(wx | wy) if (x.get('b') or x['k'] == y['k'] == 'note') and wx and wy else 0
+
+    def degisen(x, y):
+        return dict(x, e=y['t'], **({'ec': y['c']} if y['c'] != x['c'] else {}), **({'ek': y['k']} if y['k'] != x['k'] else {}))
+    added, removed = (sorted(ls, key=lambda l: (l['t'], l['s'], l['c'], l['k'])) for ls in (added, removed))
+    changed, biten = [], set()
+
+    def metni(l):
+        return l['s'], norm(l['t'])
+    na, nr = Counter(map(metni, added)), Counter(map(metni, removed))
+    tek = {metni(y): y for y in removed if nr[metni(y)] == 1}
+    for x in added:
+        y = tek.get(metni(x))
+        if y and na[metni(x)] == 1:
+            biten |= {id(x), id(y)}
+            changed.append(degisen(x, y))
+    added, removed = ([l for l in ls if id(l) not in biten] for ls in (added, removed))
+    o = {id(l): oz(l) for l in added + removed}
+    yer = {}
+    for y in removed:
+        yer.setdefault((y['s'], y['c'], y.get('b')), []).append(y)
+    adaylar = []
+    for x in added:
+        ps = sorted(((puan(x, y), i, y) for i, y in enumerate(yer.get((x['s'], x['c'], x.get('b')), []))), key=lambda p: -p[0])
+        if ps and ps[0][0] >= 0.5 and (len(ps) == 1 or ps[0][0] - ps[1][0] >= 0.1):
+            adaylar.append((ps[0][0], x, ps[0][2]))
+    for _, x, y in sorted(adaylar, key=lambda p: -p[0]):
+        if id(y) not in biten:
+            biten |= {id(x), id(y)}
+            changed.append(degisen(x, y))
+    return [l for l in added if id(l) not in biten], [l for l in removed if id(l) not in biten], changed

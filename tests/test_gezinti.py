@@ -206,6 +206,8 @@ async def main():
         j = await pg.evaluate("""async () => { const kare = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
           scrollTo(0, 0); await kare(); scrollTo(0, 2600); await kare(); return document.querySelector('#yeni').classList.contains('dar'); }""")
         check('sayfanın kendi sıçraması (başa dönüş) daraltmaz', not j)
+        j = await pg.evaluate("[[true, false], [false, true], [true, false]].map(h => { ustKenar(h.map(x => ({isIntersecting: x}))); return document.body.classList.contains('asagi'); })")
+        check('sıçramada birlikte gelen haberlerin sonuncusu geçerlidir ("Yeni arama" kaybolmaz)', j == [True, False, True], j)
         await pg.wait_for_timeout(300)
         await pg.emulate_media(reduced_motion='reduce')
         k = await pg.evaluate(KAYDIR, [28, 600])

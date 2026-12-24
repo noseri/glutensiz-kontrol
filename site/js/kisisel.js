@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Kişisel kısım: giriş/çıkış, Bizim listemiz (veri, satırlar, çıkarma).
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- bizim listemiz: kendi eklediğimiz ürünler (Cloudflare Worker + D1, bkz. worker/)
 // Kimin eklediğini telefondaki ekleme şifresi, ne zaman eklendiğini sunucunun saati belirler.
 const API_URL = 'https://glutensiz-liste.noserinin-hesab.workers.dev';  // boş bırakılırsa bu bölüm hiç görünmez
@@ -8,7 +8,7 @@ const DAY = {paket:'Paketinde glutensiz ibaresi var', uretici:'Üretici yazılı
 const DAYS = ['paket', 'uretici', 'analiz', 'deneyim', 'diger'];
 function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
-let US = {urunler:[], cikarilanlar:[], zaman:null, kaynak:null, hata:false, kontroller:[]};
+let US = {urunler:[], cikarilanlar:[], zaman:null, kaynak:null, hata:false, kontroller:[], bildirim:null};
 let USKEY = lsGet('gk-sifre') || '', USNAME = lsGet('gk-ad') || '';
 // kişisel kısım (Bizim listemiz, tepkiler, dokunma kayıtları) açık mı: şifre bu telefonda kayıtlıysa
 const KIS = () => !!(API && USKEY);
@@ -16,7 +16,8 @@ function setUs(j, kaynak){
   if (!j || !Array.isArray(j.urunler)) return false;
   const ok = x => x && typeof x === 'object' && x.id != null && x.marka && x.urun && x.ekleyen && x.eklendi;
   US = {urunler: j.urunler.filter(ok), cikarilanlar: (Array.isArray(j.cikarilanlar) ? j.cikarilanlar : []).filter(ok), zaman: j.zaman || null, kaynak, hata: false,
-    kontroller: (Array.isArray(j.kontroller) ? j.kontroller : []).filter(k => k && k.urun != null && k.kisi && k.zaman)};
+    kontroller: (Array.isArray(j.kontroller) ? j.kontroller : []).filter(k => k && k.urun != null && k.kisi && k.zaman),
+    bildirim: j.bildirim && j.bildirim.anahtar ? {anahtar: String(j.bildirim.anahtar).replace(/=+$/, '')} : null};   // sunucunun açık anahtarı; göndermezse bildirimler hiç görünmez
   US.urunler.forEach(it => { it.nn = norm([it.marka, it.urun, it.kategori || ''].join(' ')); it.kn = norm(it.kategori || ''); });
   // düzeltme zinciri: her kayıt, düzelttiği eski kayda "onceki" ile bağlı
   US.byId = {}; US.next = {};
@@ -25,10 +26,10 @@ function setUs(j, kaynak){
 }
 function usRoot(r){ const by = US.byId || {}; let x = r, n = 0; while (x.onceki != null && by[x.onceki] && n++ < 50) x = by[x.onceki]; return x; }
 const usNext = r => (US.next || {})[r.id] || null;
-function usApply(urunler, cikarilanlar){ setUs({urunler, cikarilanlar, zaman: US.zaman, kontroller: US.kontroller}, US.kaynak || 'canli'); saveUs(); }
+function usApply(urunler, cikarilanlar){ setUs({urunler, cikarilanlar, zaman: US.zaman, kontroller: US.kontroller, bildirim: US.bildirim}, US.kaynak || 'canli'); saveUs(); }
 function saveUs(){
   const strip = x => { const o = Object.assign({}, x); delete o.nn; delete o.kn; return o; };
-  lsSet('gk-bizim', JSON.stringify({zaman: US.zaman, urunler: US.urunler.map(strip), cikarilanlar: US.cikarilanlar.map(strip), kontroller: US.kontroller}));
+  lsSet('gk-bizim', JSON.stringify({zaman: US.zaman, urunler: US.urunler.map(strip), cikarilanlar: US.cikarilanlar.map(strip), kontroller: US.kontroller, bildirim: US.bildirim}));
 }
 // ---- yeniden kontrol: elle eklenen ürünün paketi 6 ayda bir yeniden okunsun (firmalar üretimi haber vermeden değiştirebilir)
 const KONTROL_GUN = 180;
@@ -43,7 +44,7 @@ function sonKontrol(it){
 const kontrolGecti = it => Date.now() - Date.parse(sonKontrol(it).zaman) > KONTROL_GUN * 864e5;
 if (KIS()){ try { setUs(JSON.parse(lsGet('gk-bizim') || 'null'), 'onbellek'); } catch (e) {} } else lsSet('gk-bizim', null);
 let usBusy = false, usLast = 0;
-const usSig = () => US.urunler.map(x => x.id).join(',') + '/' + US.cikarilanlar.map(x => x.id).join(',') + '/' + US.kontroller.map(k => k.id).join(',') + '/' + US.hata;
+const usSig = () => US.urunler.map(x => x.id).join(',') + '/' + US.cikarilanlar.map(x => x.id).join(',') + '/' + US.kontroller.map(k => k.id).join(',') + '/' + US.hata + '/' + (US.bildirim ? US.bildirim.anahtar : '');
 // kişisel veriler tek istekte: Bizim listemiz, tepkiler, dokunma kayıtları (yalnızca şifreyle)
 async function loadUs(draw){
   if (!KIS() || usBusy) return;
@@ -61,6 +62,7 @@ async function loadUs(draw){
     setTp(j.tepkiler, j.dokunmalar);
     if (Array.isArray(j.mekan_notlari)) setMn(j.mekan_notlari);   // eski sunucu bu alanı göndermez: eldeki kalır
     saveUs(); saveTp(); saveMn();
+    bildirimBakim();
   } catch (e) {
     US.hata = true;
   }
@@ -145,8 +147,9 @@ function usCatBlock(c){
   const its = US.urunler.filter(it => it.alan === c.d && it.kn && (it.kn === c.nn || it.kn.startsWith(c.nn + ' ') || c.nn.startsWith(it.kn + ' ')));
   return its.length ? '<div class="sec" role="heading" aria-level="2"><span>Bizim listemiz</span><span>' + its.length + '</span></div>' + usCard(its) : '';
 }
-// şifre ve kişisel verilerin bu telefondaki kopyası silinir
+// şifre ve kişisel verilerin bu telefondaki kopyası silinir; bildirim aboneliği de bırakılır (şifre silinmeden: sunucu kimin olduğunu ondan bilir)
 function forgetKey(){
+  bildirimBirak();
   USKEY = ''; USNAME = '';
   ['gk-sifre', 'gk-ad', 'gk-tepki', 'gk-bizim', 'gk-mekan'].forEach(k => lsSet(k, null));
   setUs({urunler: [], cikarilanlar: []}, null); setTp([], []); setMn([]);

@@ -24,7 +24,7 @@ check('dosyada açık metin yok (şifreli)', all(x not in icerik for x in ('Elid
 kod, out, err = calis('ac', Y)
 v = json.loads(out) if kod == 0 else {}
 s, j, _, _ = api('GET', '/veri', key=A)
-check('açılan yedek sunucudaki kayıtların aynısı (mekân notları dahil)', kod == 0 and all(v.get(k) == j[k] for k in ('urunler', 'cikarilanlar', 'tepkiler', 'dokunmalar', 'mekan_notlari'))
+check('açılan yedek sunucudaki kayıtların aynısı (mekân notları dahil)', kod == 0 and all(v.get(k) == j[k] for k in ('urunler', 'cikarilanlar', 'kontroller', 'tepkiler', 'dokunmalar', 'mekan_notlari'))
       and len(v.get('mekan_notlari') or []) == 1, (kod, err, list(v)))
 once = open(Y, 'rb').read()
 kod, out, err = calis('al', API, Y)

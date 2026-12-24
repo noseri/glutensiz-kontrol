@@ -45,7 +45,7 @@ Bu kurallar her yayından önce gerçek listenin bütün satırlarında ve büt�
 
 Sekmelerin sonundaki **Mekânlar**: şehir seçilir (İstanbul, Ankara, İzmir, diğer şehirler, oteller), mekânlar ilçe ilçe sıralanır; arama kutusu bu sekmede semt, mekân adı ya da yemek arar (“Kadıköy”, “mantı”, “pastane”). Kartta **telefon** (dokununca arar) ve **Yol tarifi** (kaynağın harita bağlantısı; yoksa iPhone’da Apple Haritalar’da konum ya da ad ve adresle arama). “Bütün ürünleri glutensiz” diyen işletmeler etiketli; belediye kafeleri kurum adıyla, “tüm şubeleri” denen işletmeler şehrin sonunda. Gıda sekmesinde ilçe ya da mekân adı aranırsa ürün sonuçlarının altında ilk üç mekân ve bu sekmeye geçiş düğmesi çıkar.
 
-Kaynaklar (kartın altındaki kısaltma): **ÇHD** Çölyak Hastaları Derneği (İstanbul mekânları ve belediyelerin glutensiz kafeleri), **ANK** Ankara Çölyak Derneği listesinin mekân ve otel bölümü, **GN** Glutensiz Nokta’nın “Glutensiz Mekanlar” tablosu. Aynı mekân birden çok listede geçiyorsa tek kart olur (aynı ilde aynı telefon, ya da aynı ad ve uyumlu ilçe; bir listenin kendi şubeleri birleşmez). Glutensiz Nokta’nın tablosu sayfa açılırken tarayıcıda yüklendiği için haftalık otomatik çekilmez: `raw/glutensiz_nokta.tsv` elle alınmış kopyadır (sayfanın 6 Ağustos 2025 tarihli hâli); yenilemek için aynı sütunlarla yeniden yazılır. Nerede Glutensiz ve GluGuard kullanıcıların eklediği, yorumlu ticari uygulamalar olduğu için verileri kopyalanmaz, sekmenin altında bağlantı olarak durur. Derleme `scripts/derle/mekan.py` içindedir (il ve ilçe çözümü, semt → ilçe, konum denetimi, birleştirme). Derneklerin notu: gitmeden arayın, çölyak olduğunuzu söyleyin, ürünleri her seferinde sorun.
+Kaynaklar (kartın altındaki kısaltma): **ÇHD** Çölyak Hastaları Derneği (İstanbul mekânları ve belediyelerin glutensiz kafeleri), **ANK** Ankara Çölyak Derneği listesinin mekân ve otel bölümü, **GN** Glutensiz Nokta’nın “Glutensiz Mekanlar” tablosu. Aynı mekân birden çok listede geçiyorsa tek kart olur (aynı ilde aynı telefon, ya da aynı ad ve uyumlu ilçe; bir listenin kendi şubeleri birleşmez). Glutensiz Nokta’nın tablosu sayfa açılırken tarayıcıda yüklendiği için otomatik çekilmez: `raw/glutensiz_nokta.tsv` elle alınmış kopyadır (sayfanın 6 Ağustos 2025 tarihli hâli); yenilemek için aynı sütunlarla yeniden yazılır. Nerede Glutensiz ve GluGuard kullanıcıların eklediği, yorumlu ticari uygulamalar olduğu için verileri kopyalanmaz, sekmenin altında bağlantı olarak durur. Derleme `scripts/derle/mekan.py` içindedir (il ve ilçe çözümü, semt → ilçe, konum denetimi, birleştirme). Derneklerin notu: gitmeden arayın, çölyak olduğunuzu söyleyin, ürünleri her seferinde sorun.
 
 ### Mekân notlarımız (gittik, güvenliydi · bize dokundu)
 
@@ -76,7 +76,7 @@ Derneklerde olmayan ama güvendiğiniz ürünleri uygulamadan ekleyebilirsiniz. 
 - **Yeniden kontrol:** elle eklenen ürün 6 aydır kontrol edilmediyse yanında sarı “paketi yeniden okuyun” uyarısı çıkar, Bizim listemiz kartının başında da kaç ürünün zamanı geldiği yazar. Paketi okuyup **Kontrol ettim**’e dokununca kimin, ne zaman kontrol ettiği kaydedilir (bu kayıt da değiştirilemez); düzeltilen üründe eski hâline yapılan kontrol de sayılır.
 - **Değiştirilemez kayıt:** satırlar silinmez. “Listeden çıkar” ürünü listeden kaldırır ama kaydı “Geçmiş” bölümünde, kimin ne zaman çıkardığıyla birlikte saklar. Veritabanındaki tetikleyiciler eklenme ve çıkarma kaydının sonradan düzenlenmesini engeller (`worker/schema.sql`).
 - **Nerede:** Cloudflare Workers + D1 (ücretsiz katman), kodu `worker/`. Okuma da yazma da şifre ister.
-- **Yedek:** haftalık kontrol kişisel kısmın tamamını (Bizim listemiz, tepkiler, dokunma kayıtları, mekân notları) **şifreleyerek** `yedek/kisisel.enc` dosyasına yazar; değişiklik yoksa dokunmaz. Dosya herkese açık depoda durur ama şifresiz okunamaz (scrypt + AES-256-GCM). Şifre mayildiz’in şifresidir (GitHub’daki `ANAHTAR_1`); şifre değişirse eski yedekleri açmak için eski şifre gerekir. Açmak için: `YEDEK_SIFRE='…' python3 scripts/yedek.py ac yedek/kisisel.enc > kisisel.json`
+- **Yedek:** günlük kontrol, her pazartesi, kişisel kısmın tamamını (Bizim listemiz, tepkiler, dokunma kayıtları, mekân notları) **şifreleyerek** `yedek/kisisel.enc` dosyasına yazar; değişiklik yoksa dokunmaz. Dosya herkese açık depoda durur ama şifresiz okunamaz (scrypt + AES-256-GCM). Şifre mayildiz’in şifresidir (GitHub’daki `ANAHTAR_1`); şifre değişirse eski yedekleri açmak için eski şifre gerekir. Açmak için: `YEDEK_SIFRE='…' python3 scripts/yedek.py ac yedek/kisisel.enc > kisisel.json`
 
 ## Tepkiler (beğendim, beğenmedim, favori, bize dokundu)
 
@@ -86,7 +86,7 @@ Herhangi bir ürün satırına (dernek listesi ya da Bizim listemiz) dokununca k
 - **Bize dokundu (günlük):** listede olsa bile rahatsızlık yapan ürün için her olay ayrı kaydedilir: ne zaman, kim, ne oldu, **olası neden** (çapraz bulaşma şüphesi · gluten dışı bir şey ağır geldi: laktoz, gam, lif · aynı gün başka şüpheli bir şey yendi · bilmiyorum) ve **paket bilgisi** (parti no, son kullanma tarihi, üretici; market markalarını farklı fason firmalar üretebilir). Pencerede geçmiş listelenir (en yenisi üstte), herkes kendi kaydını silebilir. Ürünün satırında (“Dokundu 2 kez · …”) ve markanın kartında kırmızı uyarı olarak ikinizde de görünür.
 - **Tat güvenlik değildir:** tepkiler yeşil/sarı/kırmızı kararı hiçbir zaman değiştirmez.
 - **Ana sayfa:** “Tepkilerimiz” altında Dokunan, İkimiz de (ikinizin de beğendikleri, ortak alınacaklar için), Favori, Beğenilen ve Beğenilmeyen ürünler kimin ne dediğiyle listelenir. İki listedeki aynı ürüne verilen tepkiler tek satırda birleşir. Dernek listelerinden düşen bir ürün “Dernek listelerinde artık bu satır yok” uyarısıyla işaretlenir.
-- **Kalıcı ürün numarası:** haftalık derleme her dernek satırına bir numara verir (`data.json` içinde `u`). Satırın yazımı değişirse (ör. gramaj eklenirse) numara korunur; tepkiler ve kayıtlar bu numaraya bağlıdır. Emin olunamayan değişikliklerde yeni numara verilir; numaralar hiç yeniden kullanılmaz (`scripts/pipeline.py` → `assign_uids`).
+- **Kalıcı ürün numarası:** günlük derleme her dernek satırına bir numara verir (`data.json` içinde `u`). Satırın yazımı değişirse (ör. gramaj eklenirse) numara korunur; tepkiler ve kayıtlar bu numaraya bağlıdır. Emin olunamayan değişikliklerde yeni numara verilir; numaralar hiç yeniden kullanılmaz (`scripts/pipeline.py` → `assign_uids`).
 
 ### Bir kerelik kurulum
 
@@ -111,49 +111,61 @@ Bir kez açıldıktan sonra liste telefona kaydedilir ve sonraki açılışlarda
 
 ## Güncelleme
 
-Her pazartesi 10:33’te (Türkiye saati) GitHub Actions şunları yapar:
+Her gün 10:33’te (Türkiye saati; GitHub yoğunken bir iki saat gecikebilir) GitHub Actions şunları yapar:
 
-1. `scripts/fetch.py`: İstanbul ve Ankara sayfalarını WordPress veri arayüzünden, Çölyak Hastaları Derneği’nin Google Sites sayfalarını sayfanın kendisinden çeker. Google Sites içeriği sade HTML’e çevrilir (kalın, kırmızı ve altı çizili satırlar işaretli; her istekte değişen sınıf adları atılır), böylece içerik değişmedikçe kayıt da değişmez. Bu sitenin `robots.txt` dosyası yok (kısıt tanımlanmamış); sayfalar haftada bir, sıralı ve aralıklı istenir.
-2. `scripts/update.py` + `scripts/pipeline.py`: satırları ayrıştırır, ürün düzeyinde eşleştirir, önceki listeyle karşılaştırır.
-3. `scripts/apply.sh`: değişiklik varsa `site/data.json` dosyasını günceller, sayfayı yeniden yayınlar ve **degisiklik** etiketli bir issue açar. GitHub bunu e-postayla bildirir.
+1. `scripts/fetch.py`: İstanbul ve Ankara sayfalarını WordPress veri arayüzünden, Çölyak Hastaları Derneği’nin Google Sites sayfalarını sayfanın kendisinden çeker. Google Sites içeriği sade HTML’e çevrilir (kalın, kırmızı ve altı çizili satırlar işaretli; her istekte değişen sınıf adları atılır), böylece içerik değişmedikçe kayıt da değişmez. Bu sitenin `robots.txt` dosyası yok (kısıt tanımlanmamış). Her sayfa günde bir kez, sıralı ve aralıklı istenir.
+2. `scripts/update.py` + `scripts/pipeline.py`: satırları ayrıştırır, ürün düzeyinde eşleştirir, önceki listeyle karşılaştırır. Metni değişen satır (“Sakıpağa Labne” → “Sakıpağa Labne (light hariç)”) çıkarılan ya da eklenen değil, **değişen** sayılır. Karşılaştırma kategori kategoridir: “Sek” yoğurtta dururken yalnız kefirden çıkarılırsa ya da bir ürün “okumadan almayınız” bölümüne taşınırsa bu da değişikliktir; iki derneğin kategori notları (“Tüm markalar serbesttir”) ve şartlı başlıkları da izlenir.
+3. `scripts/apply.sh`:
+   - **Liste değiştiyse** `site/data.json` dosyasını günceller, sayfayı yeniden yayınlar ve **degisiklik** etiketli bir issue açar. Yayın bitince değişen satırlar telefonlara bildirilir (`pages.yml` → `scripts/duyur.py liste`).
+   - **Değişmediyse** sayfa yeniden yayınlanmaz (her yayın telefona bütün dosyaları yeniden indirtir); yalnızca kontrol tarihi sunucuya yazılır, uygulama “Son kontrol”ü oradan okur. Haftada bir depoya da yazılır ve sayfa yayınlanır; bu kayıt GitHub’ın 60 gün hareketsiz kalan deponun zamanlanmış işlerini durdurmasını da önler.
+   - **Yayın yolda kaldıysa** (ör. bir test düştü) ertesi günkü kontrol bunu fark eder, yayını yeniden başlatır ve GitHub bildirimi açar (`scripts/denetle.sh`). Değişikliğin haberi, yayını hâlâ takılı olsa da telefonlara o gün gider.
 
-Bir kaynak alınamazsa ya da veri şüpheli görünürse sayfa olduğu gibi kalır ve issue açılır. “Son kontrol” tarihi yalnızca İstanbul ve Ankara sayfalarının hepsi alındığında ilerler. Bilgi amaçlı Çölyak Hastaları listesi bunu durdurmaz: alınamazsa ya da onaylı satırları %40’tan fazla azalırsa önceki sürümü kullanılır ve durum bildirime yazılır. Google Sites düzenleme tarihi vermediği için bu listenin tarihi içeriğinin son değiştiği haftadır.
+Veri şüpheli görünürse (bir listenin ya da gıda, ilaç gibi büyük bir bölümünün onaylı satırlarının %40’tan, küçük bir bölümünün %70’ten fazlası bir anda kaybolursa ya da “etiketi okunacak” ürünler topluca onaylı görünmeye başlarsa) sayfa olduğu gibi kalır ve issue açılır. Bir kaynak alınamazsa ertesi gün yeniden denenir; üç gün üst üste alınamazsa issue açılır ve telefonlara “Listeler kontrol edilemiyor” bildirimi gider. “Son kontrol” tarihi yalnızca İstanbul ve Ankara sayfalarının hepsi alındığında ilerler. Bilgi amaçlı Çölyak Hastaları listesi bunu durdurmaz: alınamazsa ya da onaylı satırları %40’tan fazla azalırsa önceki sürümü kullanılır ve durum bildirime yazılır. Google Sites düzenleme tarihi vermediği için bu listenin tarihi, içeriğinin değiştiğinin görüldüğü gündür.
 
-Hata ayıklama: **Actions → Haftalık liste kontrolü → Run workflow → “Yalnızca kaynakları çek”** kaynakları çekip `ham-cekim` dalına yazar (derleme ve yayın yapmaz). Telefondaki liste 2 haftadan eskiyse (uzun süre internetsiz kalındıysa ya da kontrol yapılamadıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.
+Telefondaki liste 7 günden uzun süredir kontrol edilmediyse (uzun süre internetsiz kalındıysa ya da kontrol yapılamadıysa) başlıktaki tarih sarı görünür ve kaç gün olduğu yazar.
 
-Elle çalıştırmak için: **Actions → Haftalık liste kontrolü → Run workflow**.
+Elle çalıştırmak için: **Actions → Günlük liste kontrolü → Run workflow**. Hata ayıklama: aynı yerdeki **“Yalnızca kaynakları çek”** kaynakları çekip `ham-cekim` dalına yazar (derleme ve yayın yapmaz).
+
+## Telefon bildirimi
+
+Listede bir satır çıkarılınca, eklenince ya da değişince uygulama telefona kendi bildirimini gönderir; dokununca **Değişenler** ekranı açılır. Ayrı bir uygulama ya da hesap gerekmez.
+
+- **Açmak:** giriş yapılmış telefonda ana sayfadaki **Bildirimleri aç**. Her telefonda bir kez yapılır. iPhone’da uygulama ana ekrana eklenmiş olmalı (iOS 16.4 ve üstü). **Kaynaklar ve diğer bölümler → Bildirimler** altında deneme bildirimi gönderilebilir ya da bildirim kapatılabilir; çıkış yapınca da kapanır.
+- **Nasıl çalışır:** telefon, Apple’dan (Android’de Google’dan) aldığı adresi sunucuya kaydeder (`aboneler` tablosu); sunucu bildirimi yalnızca o telefonun açabileceği biçimde şifreleyip bu adrese gönderir (Web Push; `worker/src/bildirim.js`). Aynı değişiklik aynı telefona bir kez gider.
+- **Anahtar:** sunucunun gönderici anahtarı (`VAPID_ANAHTARI`) ilk yayında GitHub Actions içinde üretilir, hiçbir yere yazılmadan Cloudflare’a gizli değer olarak yüklenir. Değişirse telefonlar bir sonraki açılışta kendiliğinden yeniden kaydolur.
 
 ## Kod düzeni
 
 - **Görünüm:** yüzen kontroller (arama, sekmeler, “Yeni arama”, bildirim, pencere çerçevesi) Liquid Glass gibi buzlu cam; ürün kartları ve kararlar her zaman düz ve opak (markette okunurluk). Karar büyük ve kalın: kartın solunda kararın renginde şerit, büyük etiket ve işaret. iPhone’da “Kontrastı Artır” açıksa cam yerine opak zemin.
-- **Sayfa (`site/`):** `index.html` iskelet ve ilk açılışta görünen bölümler, `app.css` görünüm, `js/` altında konularına göre betikler. Betikler ortak bir kapsamda şu sırayla çalışır: `temel` (yardımcılar, durum) → `cevrimdisi` → `kisisel` (giriş, Bizim listemiz) → `ekle` (ekleme/düzeltme formu) → `veri` → `liste` (arama, marka kartları) → `tepki` → `gorunum` → `baslat`. Derleme adımı yoktur.
+- **Sayfa (`site/`):** `index.html` iskelet ve ilk açılışta görünen bölümler, `app.css` görünüm, `js/` altında konularına göre betikler. Betikler ortak bir kapsamda şu sırayla çalışır: `temel` (yardımcılar, durum) → `cevrimdisi` → `kisisel` (giriş, Bizim listemiz) → `ekle` (ekleme/düzeltme formu) → `veri` → `liste` (arama, marka kartları) → `tepki` → `bildirim` (telefon bildirimini açma, kapama) → `gorunum` → `baslat`. Derleme adımı yoktur.
 - **Sürüm damgası:** yayında `scripts/surum.sh` stil ve betik adreslerine sürüm ekler (`app.css?v=…`); `sw.js` her sürümün dosyalarını kendi önbelleğinde birlikte tutar, böylece telefonda eski ve yeni sürüm karışmaz.
 - **Liste derleyici:** `scripts/pipeline.py` giriş noktasıdır; kod `scripts/derle/` paketindedir ve her katman yalnızca kendinden öncekileri kullanır: `metin` → `kategoriler` → `markalar` → `ortak` → `sart` (satırın içindeki şartlar: hariç tutulan ürünler, etiketi oku kuralı, serbest notları) → `ayristir` (İstanbul ve Ankara sayfaları) → `chd` (Çölyak Hastaları Derneği sayfaları; bu listeye özgü marka sözlüğü `chd_sozluk`) → `mekan` (bütün kaynakların mekânları tek listede) → `zenginlestir` → `esles` (iki listeyi eşleştirme) → `cikti` (data.json, kalıcı numaralar, çelişkiler). Üçüncü liste iki listenin eşleştirmesi bittikten sonra ayrıca işlenir (`cikti.add_chd`); onu eklemek iki listenin satırlarını ve kararlarını değiştirmez (testle denetlenir).
-- **Sunucu (`worker/`):** `src/index.js`, veritabanı şeması `schema.sql`, var olan veritabanı için sırayla uygulanan `migrations/`.
+- **Sunucu (`worker/`):** `src/index.js` ve `src/bildirim.js` (telefona gönderim), veritabanı şeması `schema.sql`, var olan veritabanı için sırayla uygulanan `migrations/`.
 
 ## Testler
 
-Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler**); bir test bile kalırsa yayın yapılmaz, canlı sürüm olduğu gibi kalır. Haftalık güncelleme de bu kapıdan geçer.
+Sayfa da sunucu da yayınlanmadan önce testlerden geçer (**Actions → Testler**); bir test bile kalırsa yayın yapılmaz, canlı sürüm olduğu gibi kalır. Günlük güncelleme de bu kapıdan geçer.
 
 - **Sunucu:** şifre ve gizlilik, ekleme/düzeltme/çıkarma, tepkiler, dokunma kayıtları, mekân notları, hatalı istekler.
 - **İki telefon:** mayildiz ve heyybenbus aynı anda; giriş/çıkış, Bizim listemiz, tepkiler, dokunma günlüğü, mekân notları (güvenliydi ve geri al, bize dokundu, Gittiklerimiz, kendi kaydını silme), çevrimdışı açılış, gezinti (geri hareketi, uzun aradan sonra ana sayfa), görünüm (cam kontroller, opak içerik, yüksek kontrast, açık ve koyu tema), erişilebilirlik.
 - **Kalıcı numara ve yedek:** yazımı değişen satırın ve yeniden derlenen mekânın numarasını koruması; şifreli yedeğin doğru açılması.
-- **Üçüncü liste ve mekânlar:** Google Sites sayfasının sade HTML’e çevrilmesi, satır türleri (uyarı, koşullu, not), sayfa yapısı (firma blokları, numaralı firma listeleri, satır sonundaki marka, “X üretimi Y”, ürün adından kategori), mekân alanları, mekânların tek listede birleşmesi (il/ilçe, aynı mekânın birleşmesi, şubelerin ayrı kalması, yanlış konumun atılması), iki listenin sonucunun değişmemesi, çelişki kuralı, haftalık güncellemenin bu listeyle davranışı (`test_chd_derle`); arayüzde bilgi satırları, gri bilgi kartı, çelişki kartı, ilaç barkodu, Mekânlar sekmesi (şehir seçimi, ilçe başlıkları, arama, yol tarifi bağlantısı) ve erişilebilirlik (`test_chd`). Test verisindeki örnek ÇHD satırları `tests/veri/chd_ekle.py` ile eklenir.
+- **Üçüncü liste ve mekânlar:** Google Sites sayfasının sade HTML’e çevrilmesi, satır türleri (uyarı, koşullu, not), sayfa yapısı (firma blokları, numaralı firma listeleri, satır sonundaki marka, “X üretimi Y”, ürün adından kategori), mekân alanları, mekânların tek listede birleşmesi (il/ilçe, aynı mekânın birleşmesi, şubelerin ayrı kalması, yanlış konumun atılması), iki listenin sonucunun değişmemesi, çelişki kuralı, günlük güncellemenin bu listeyle davranışı (`test_chd_derle`); arayüzde bilgi satırları, gri bilgi kartı, çelişki kartı, ilaç barkodu, Mekânlar sekmesi (şehir seçimi, ilçe başlıkları, arama, yol tarifi bağlantısı) ve erişilebilirlik (`test_chd`). Test verisindeki örnek ÇHD satırları `tests/veri/chd_ekle.py` ile eklenir.
+- **Günlük kontrol ve bildirim:** değişen, çıkarılan ve eklenen satırların ayrılması, bildirim metni, değişmeyen günde yayın yapılmaması, haftalık kayıt, kaynak alınamayınca üç gün bekleme, yarım kalan yayının ertesi gün tamamlanması (`test_gunluk`); sunucuda abonelik, şifreleme (RFC 8291 örneğiyle birebir), aynı bildirimin bir kez gitmesi (`test_bildirim_api`); uygulamada bildirimi açma, kapama, deneme, Değişenler ekranı ve “Son kontrol” tarihi (`test_bildirim`); betikten telefondaki ekrana kadar bütün zincir (`test_bildirim_uctan`).
 - **Şartlar ve kart rengi:** hariç tutulan ürün, uyarı, etiketi oku kuralı ve serbest notu kalıpları (`test_sart`); gerçek listenin bütün satırlarında kart renginin değişmez kuralları (`duman`). `scripts/derle/sart.py` içindeki `ELLE` tablosu kuralın okuyamadığı cümleleri tutar; cümle listede değişirse `test_sart` yeniden okunmasını hatırlatır.
-- Arayüz testleri sabit bir test verisiyle (`tests/veri/data.json`) çalışır, haftalık liste değişse de bozulmaz; gerçek liste ayrıca kısa bir duman testinden geçer.
+- Arayüz testleri sabit bir test verisiyle (`tests/veri/data.json`) çalışır, liste değişse de bozulmaz; gerçek liste ayrıca kısa bir duman testinden geçer.
 
 Yerelde: `npm ci --prefix tests` ve `pip install playwright`, sonra `bash tests/calistir.sh` (tek bir test için adını ekleyin: `bash tests/calistir.sh test_tepki`).
 
 Kapsamlı arayüz denetimi (karar vermez, rapor üretir; yayını durdurmaz): `bash tests/calistir.sh denetim`. Bütün ekranları ve pencereleri açık, koyu ve yüksek kontrast temada gezer; erişilebilirlik, dokunma alanı (en az 44 px), taşma, dar ekran ve büyük yazı, yatay telefon, odak dönüşü, hız (gerçek listeyle, yavaş işlemci dahil) ve aramanın Türkçe harf / yazım hatası davranışını yazdırır.
 
-## Telegram ya da anlık bildirim (isteğe bağlı)
+## Telegram ya da başka bir kanal (isteğe bağlı)
 
-E-posta bildirimi kendiliğinden çalışır. Değişiklikleri Telegram'dan da almak için:
+Değişiklikleri telefon bildiriminin yanında Telegram’dan da almak için:
 
-1. Telegram'da **@BotFather** → `/newbot` ile bir bot oluşturun; size bir jeton (token) verir.
+1. Telegram’da **@BotFather** → `/newbot` ile bir bot oluşturun; size bir jeton (token) verir.
 2. Bota bir mesaj yazın (ya da ikinizin olduğu bir gruba ekleyin). Sonra tarayıcıda `https://api.telegram.org/bot<JETON>/getUpdates` adresini açıp `"chat":{"id": …}` değerini not edin.
 3. Depo → **Settings → Secrets and variables → Actions → New repository secret**: `TELEGRAM_BOT_TOKEN` ve `TELEGRAM_CHAT_ID`.
-4. **Actions → Haftalık liste kontrolü → Run workflow** → “bildirim testi” kutusunu işaretleyip çalıştırın.
+4. **Actions → Günlük liste kontrolü → Run workflow** → “bildirim testi” kutusunu işaretleyip çalıştırın.
 
 Telegram yerine ya da yanında `NOTIFY_WEBHOOK_URL` tanımlanabilir: mesaj bu adrese düz metin olarak gönderilir (ör. telefonda ntfy uygulamasıyla `https://ntfy.sh/<tahmin-edilmesi-zor-bir-ad>`).
 

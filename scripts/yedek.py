@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Kişisel kısmın (Bizim listemiz, tepkiler, "bize dokundu" kayıtları, mekân notları) haftalık şifreli yedeği.
+"""Kişisel kısmın (Bizim listemiz ve kontrolleri, tepkiler, "bize dokundu" kayıtları, mekân notları) haftalık şifreli yedeği.
 
 Kullanım:
   python3 -I scripts/yedek.py al <sunucu_adresi> yedek/kisisel.enc   sunucudan alır; değiştiyse şifreleyip yazar
@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 N, R, P = 2 ** 15, 8, 1
-ALANLAR = ('urunler', 'cikarilanlar', 'tepkiler', 'dokunmalar', 'mekan_notlari')
+ALANLAR = ('urunler', 'cikarilanlar', 'kontroller', 'tepkiler', 'dokunmalar', 'mekan_notlari')
 
 
 def anahtar(sifre, tuz, n=N, r=R, p=P):

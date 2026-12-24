@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Glutensiz Kontrol — haftalık güncelleme yardımcısı
+Glutensiz Kontrol — günlük güncelleme yardımcısı
 
 Kullanım:
   python3 -I update.py <yeni_ank.json> <yeni_ist.json> <onceki_pages.json> <onceki_data.json> <pipeline.py> <cikti_klasoru> [<yeni_chd.json>]
@@ -132,7 +132,8 @@ def main():
     all_fetched = not summary['missing']
     any_change = any(r['changed'] for r in report.values())
     now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).isoformat(timespec='minutes')
-    if not any_change:
+
+    def degisiklik_yok():
         # içerik aynı: yalnızca "son kontrol" tarihini güncelle (sayfa listelerin güncel olduğunu göstersin)
         if all_fetched:
             summary['action'] = 'checked_only'
@@ -144,32 +145,60 @@ def main():
                 json.dump(prev_data, f, ensure_ascii=False, separators=(',', ':'))
         json.dump(summary, open(os.path.join(out_dir, 'summary.json'), 'w'), ensure_ascii=False, indent=1)
         print(json.dumps(summary, ensure_ascii=False, indent=1))
-        return
+    if not any_change:
+        return degisiklik_yok()
 
     spec = importlib.util.spec_from_file_location('gk_pipeline', pipe_p)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    data, _ = mod.build(pages, prev_data)
+    # değişiklikler, önceki sayfaların bugünkü kodla derlenmişine göre bulunur (okuyucu kodundaki düzeltme "liste değişti" sayılmasın)
+    onceki = mod.build(prev_pages, prev_data)[0] if all(prev_pages.get(k) for k in CORE) else None
+    data, _ = mod.build(pages, prev_data, onceki)
 
-    def ok_count(d, src):
-        return sum(1 for l in d['lines'] if l['s'] == src and l['k'] == 'ok')
+    def ok_count(d, src):   # {'': bütün onaylı satırlar, 'gida': …, 'ilac': …}
+        dom, n = {c['id']: c['d'] for c in d['cats']}, {'': 0}
+        for l in d['lines']:
+            if l['s'] == src and l['k'] == 'ok':
+                n[''] += 1
+                n[dom.get(l['c'])] = n.get(dom.get(l['c']), 0) + 1
+        return n
+
+    def eriyen(once, sonra):
+        """Onaylı satırlarının çoğu birden kaybolan bölüm: (eski, yeni) ya da None. Bütün listede ve 100 satırdan büyük bölümlerde %40'tan,
+        küçük bölümlerde (30-100 satır) %70'ten fazlası: yalnız bir sayfa okunamaz hâle gelirse öbürlerinin çokluğu bunu gizlemesin."""
+        return next(((o, sonra.get(d, 0)) for d, o in once.items() if o and (
+            (d == '' or o >= 100) and sonra.get(d, 0) < 0.6 * o or o >= 30 and sonra.get(d, 0) < 0.3 * o)), None)
+
+    def onaya_donen(s):
+        """Önceki listede yalnız "etiketi okunacak" ya da uyarı olarak geçip şimdi onaylı görünen satır sayısı: bir bölümün başlığı tanınmaz
+        hâle gelirse altındaki satırlar onaylıymış gibi çıkar."""
+        def adlar(d, *tur):
+            return {mod.norm(l['t']) for l in d['lines'] if l['s'] == s and l['k'] in tur}
+        once = onceki or prev_data
+        return len((adlar(data, 'ok') & adlar(once, 'read', 'warn')) - adlar(once, 'ok'))
+    onay = os.environ.get('GK_ONAY') == 'true'   # sayfaya bakılıp değişikliğin gerçek olduğu görüldü (update.yml, elle çalıştırma)
     srcs = ['ist', 'ank'] + (['chd'] if any(l['s'] == 'chd' for l in prev_data['lines']) else [])
     counts = {s: (ok_count(prev_data, s), ok_count(data, s)) for s in srcs}
-    if 'chd' in counts and counts['chd'][0] and counts['chd'][1] < 0.6 * counts['chd'][0]:
+    bozuk = eriyen(*counts['chd']) if 'chd' in counts and not onay else None
+    if bozuk:
         # bilgi amaçlı liste bozuk görünüyor: iki derneğin güncellemesini durdurmadan önceki ÇHD sayfalarıyla derle
         for k in CHD:
             if prev_pages.get(k):
                 pages[k] = prev_pages[k]
-        data, _ = mod.build(pages, prev_data)
+        data, _ = mod.build(pages, prev_data, onceki)
         summary['chd_note'] = ('Çölyak Hastaları Derneği listesinde onaylı satır sayısı %40\'tan fazla düştü '
-                               f'({counts["chd"][0]} → {counts["chd"][1]}); sayfa yapısı değişmiş olabilir, önceki sürüm kullanıldı.')
+                               f'({bozuk[0]} → {bozuk[1]}); sayfa yapısı değişmiş olabilir, önceki sürüm kullanıldı.')
         counts['chd'] = (counts['chd'][0], ok_count(data, 'chd'))
-    summary['ok_lines'] = {s: {'onceki': c[0], 'yeni': c[1]} for s, c in counts.items()}
-    suspicious = [s for s, (o, n) in counts.items() if s != 'chd' and o and n < 0.6 * o]
-    if suspicious:
+        if not any(report[k]['changed'] for k in KEYS if k not in CHD):   # iki dernekte değişiklik yok: aynı liste her gün yeniden yayınlanmasın
+            return degisiklik_yok()
+    summary['ok_lines'] = {s: {'onceki': c[0][''], 'yeni': c[1]['']} for s, c in counts.items()}
+    suspicious = [f'{s} ({e[0]} onaylı satır → {e[1]})' for s, e in ((s, eriyen(*c)) for s, c in counts.items() if s != 'chd') if e]
+    suspicious += [f'{s} ({n} "etiketi okunacak" satır onaylı göründü)' for s, n in ((s, onaya_donen(s)) for s in ('ist', 'ank')) if n >= 5]
+    if suspicious and not onay:
         summary['action'] = 'abort'
-        summary['reason'] = 'Onaylı satır sayısı %40\'tan fazla düştü: ' + ', '.join(suspicious) + \
-                            ' — sayfa yapısı değişmiş olabilir; yayınlanmadı.'
+        summary['reason'] = 'Liste beklenmedik biçimde değişti: ' + ', '.join(suspicious) + \
+                            '. Sayfanın düzeni değişmiş olabilir; yayınlanmadı. Dernek sayfasına bakın: değişiklik gerçekse Actions → ' \
+                            'Günlük liste kontrolü → Run workflow → "Şüpheli görünüp durdurulan değişikliği yayınla".'
     else:
         summary['action'] = 'publish'
         if not all_fetched:   # eksik kaynak varken "son kontrol" tarihini ilerletme
@@ -180,8 +209,10 @@ def main():
             summary['removed'] = len(ch[0]['removed'])
             summary['added_sample'] = [SRC_LABEL.get(x['s'], '') + x['t'][:90] for x in ch[0]['added'][:15]]
             summary['removed_sample'] = [SRC_LABEL.get(x['s'], '') + x['t'][:90] for x in ch[0]['removed'][:15]]
+            summary['changed'] = len(ch[0].get('changed', []))
+            summary['changed_sample'] = [SRC_LABEL.get(x['s'], '') + x['e'][:60] + ' → ' + x['t'][:90] for x in ch[0].get('changed', [])[:15]]
         else:
-            summary['added'] = summary['removed'] = 0
+            summary['added'] = summary['removed'] = summary['changed'] = 0
         with open(os.path.join(out_dir, 'data.json'), 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
         with open(os.path.join(out_dir, 'pages.json'), 'w', encoding='utf-8') as f:

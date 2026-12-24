@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Liste verisini (data.json) yükleme ve dizinleme.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- veri
 function useData(d){
   D = d; CAT = {}; BNORM = {}; LBY = {}; GRP = {}; GBY = {}; CATL = {}; PB = new Set();
@@ -47,15 +47,32 @@ async function load(){
   drawTabs();
   route();
   loadUs(true);
+  durumAl();
   if (PENDING){ PENDING = false; reloadData(); }
 }
-// service worker yeni listeyi aldığında: sessizce yenile, içerik değiştiyse kısaca haber ver
+// gelen listeyi kullan: sessizce yenile, içerik değiştiyse kısaca haber ver; yeni değişiklik kaydı varsa tek dokunuşla görülsün
+// (iPhone, uzun süre arkada kalmış uygulamada bildirimin açacağı ekranı kaybedebiliyor)
+const sonDegisim = d => JSON.stringify((d.changes || [])[0] || null);
+function listeKur(d){
+  const changed = d.generated !== D.generated, kayit = sonDegisim(d) !== 'null' && sonDegisim(d) !== sonDegisim(D);
+  useData(d); showUpd(); drawTabs(); route();
+  if (changed) toast('Listeler güncellendi · ' + fmtDate(d.generated), kayit && st.view !== 'dgs' ? {ad: 'Gör', fn: dgsAc} : null);
+}
+// service worker yeni listeyi aldığında
 async function reloadData(){
   try {
     const d = await fetch('data.json?onbellek=1', {cache:'no-cache'}).then(r => r.json());
-    if (!d || !Array.isArray(d.lines)) return;
-    const changed = d.generated !== D.generated;
-    useData(d); showUpd(); drawTabs(); route();
-    if (changed) toast('Listeler güncellendi · ' + fmtDate(d.generated));
+    if (d && Array.isArray(d.lines)) listeKur(d);
+  } catch (e) {}
+}
+// yayında başka bir liste var: yeniden istenir. Service worker telefondaki kopyayı hemen verir, yenisini alınca "veri-yenilendi" der;
+// service worker yoksa gelen liste doğrudan kullanılır
+let listeSon = 0;
+async function listeyiTazele(){
+  if (Date.now() - listeSon < 5000) return;  // az önce istendi
+  listeSon = Date.now();
+  try {
+    const d = await fetch('data.json', {cache:'no-cache'}).then(r => r.json());
+    if (d && Array.isArray(d.lines) && d.generated !== D.generated) listeKur(d);
   } catch (e) {}
 }

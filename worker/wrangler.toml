@@ -14,6 +14,12 @@ IZINLI_KOKENLER = "https://noseri.github.io"
 # Gizli değerin adı → listede görünen ad. Şifrelerin kendisi GitHub'daki ANAHTAR_1 / ANAHTAR_2 gizli değerlerinden gelir.
 KISILER = '{"ANAHTAR_1": "mayildiz", "ANAHTAR_2": "heyybenbus"}'
 
+# Telefon bildirimlerinin anahtarı VAPID_ANAHTARI gizli değeridir: yayın iş akışı ilk yayında bir kez üretir, sonra dokunmaz.
+
+[triggers]
+# Her gün 15:17 (Türkiye saati): listeler 72 saattir kontrol edilemediyse telefonlara haber verir.
+crons = ["17 12 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "glutensiz-liste"
@@ -21,3 +27,7 @@ database_id = "9d83ab78-d120-4067-bb2d-48b9ab46b8de"
 
 [observability]
 enabled = true
+
+# İzleme (trace) kapalı kalsın: giden isteklerin tam adresini, yani telefonların bildirim adreslerini de kaydeder.
+[observability.traces]
+enabled = false

@@ -14,6 +14,9 @@ WR="${GK_WRANGLER:-$KOK/tests/node_modules/.bin/wrangler}"
 [ -x "$WR" ] || { echo "wrangler yok: önce  npm ci --prefix tests"; exit 1; }
 if [ -z "${GK_CHROME:-}" ] && [ -x /usr/bin/google-chrome ]; then export GK_CHROME=/usr/bin/google-chrome; fi
 SIFRE_1='deneme-adem-1234'; SIFRE_2='Mor kedi sabah çayı ğüşİı'   # yalnızca yerel test sunucusu için
+# telefon bildirimi: her çalıştırmada yeni bir anahtar; Apple'ın yerine geçen sahte servisi test_bildirim_api açar (8798)
+GK_VAPID=$(node "$KOK/scripts/vapid.mjs") || { echo "bildirim anahtarı üretilemedi"; exit 1; }
+export GK_VAPID GK_BILDIRIM=http://127.0.0.1:8798 GK_GUNLUK="$T/wrangler.log" GK_D1="$T/d1"
 
 temizle() {
   [ -n "${WPID:-}" ] && kill -- -"$WPID" 2>/dev/null
@@ -46,6 +49,7 @@ sunucu() {
   (cd "$KOK/worker" && "$WR" d1 execute glutensiz-liste --local --persist-to "$T/d1" --file schema.sql > "$T/d1.log" 2>&1) || { cat "$T/d1.log"; return 1; }
   (cd "$KOK/worker" && exec setsid "$WR" dev --local --port 8787 --ip 127.0.0.1 --persist-to "$T/d1" \
       --var "IZINLI_KOKENLER:http://localhost:8765,http://localhost:8766" --var "ANAHTAR_1:$SIFRE_1" --var "ANAHTAR_2:$SIFRE_2" \
+      --var "VAPID_ANAHTARI:$GK_VAPID" --var "BILDIRIM_TEST_KOKENI:$GK_BILDIRIM" \
       > "$T/wrangler.log" 2>&1) &
   WPID=$!
   for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8787/ && return 0; sleep 1; done
@@ -65,8 +69,10 @@ calistir() {   # calistir <dosya> [sunucu] [tohum]
 calistir test_kimlik.py
 calistir test_chd_derle.py
 calistir test_sart.py
+calistir test_gunluk.py
 calistir test_api.py sunucu
 calistir test_yedek.py sunucu
+calistir test_bildirim_api.py sunucu
 calistir test_giris.py sunucu tohum
 calistir test_ux.py sunucu tohum
 calistir test_kat.py sunucu tohum
@@ -78,6 +84,8 @@ calistir test_gezinti.py sunucu tohum
 calistir test_gorunum.py
 calistir test_chd.py
 calistir test_sw.py
+calistir test_bildirim.py
+calistir test_bildirim_uctan.py sunucu
 # denetim: kapsamlı arayüz denetimi; karar vermez, rapor üretir. Yalnızca adıyla çağrılınca: bash tests/calistir.sh denetim
 [[ "$secilen" == *" denetim "* ]] && calistir denetim.py sunucu tohum
 calistir duman.py

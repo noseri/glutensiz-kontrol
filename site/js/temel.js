@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Ortak yardımcılar, simgeler, sabitler ve sayfanın durumu (liste verisi, seçili sekme).
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 const $ = s => document.querySelector(s);
 const out = $('#out'), qi = $('#q'), clearB = $('#clear');
 const ICON = {
@@ -26,6 +26,8 @@ const TABS = [['gida','Gıda'],['ilac','İlaç'],['kozmetik','Bakım'],['takviye
 ICON.info = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/></svg>';
 ICON.pin = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 ICON.tel = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
+ICON.zil = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8.5a6 6 0 0 0-12 0c0 6.5-3 8.5-3 8.5h18s-3-2-3-8.5"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0"/></svg>';
+ICON.degis = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5h14M15.5 5 19 8.5 15.5 12"/><path d="M19 15.5H5M8.5 12 5 15.5 8.5 19"/></svg>';
 // İstanbul (Çölyakla Yaşam) ve Ankara listeleri karar verir; Çölyak Hastaları Derneği (ÇHD) listesi bilgi amaçlıdır
 const SRC = {ist:'İST', ank:'ANK', chd:'ÇHD'};
 const SRCN = {ist:'İstanbul', ank:'Ankara', chd:'Çölyak Hastaları'};

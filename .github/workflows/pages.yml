@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['site/**']
-  workflow_dispatch:     # haftalık kontrol değişiklik kaydedince bunu başlatır
+  workflow_dispatch:     # günlük kontrol değişiklik kaydedince bunu başlatır
 
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main          # haftalık kontrolün az önce kaydettiği son sürüm
+          ref: main          # günlük kontrolün az önce kaydettiği son sürüm
       - name: Sürüm damgası (stil, betik ve çevrimdışı önbellek bu yayına özgü olsun)
         run: bash scripts/surum.sh site "$(git rev-parse --short HEAD)"
       - uses: actions/configure-pages@v5
@@ -49,3 +49,27 @@ jobs:
       - id: retry
         if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  # Yeni liste yayında: değişen satırlar telefonlara bildirilir. Aynı değişiklik aynı telefona bir kez gider (sunucu izler),
+  # bu yüzden yalnız kod değiştiğinde de çağrılması zararsızdır.
+  bildir:
+    needs: yayinla
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Değişen satırları telefonlara bildir
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          BIZIM_API: https://glutensiz-liste.noserinin-hesab.workers.dev
+          BIZIM_SIFRE: ${{ secrets.ANAHTAR_1 }}
+        run: |
+          # bildirime dokunan yeni listeyi görmeli: yayın görünene dek bekle
+          if [ "$(python3 -I scripts/duyur.py canli site/data.json "$SITE_URL" 180)" = eski ]; then
+            echo "::warning::Yayında daha eski bir liste var; bildirimi sıradaki yayın ya da yarınki kontrol gönderir."
+            exit 0
+          fi
+          python3 -I scripts/duyur.py liste site/data.json

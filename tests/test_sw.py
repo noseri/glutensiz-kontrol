@@ -1,12 +1,46 @@
 #!/usr/bin/env python3
 """Hızlı açılış ve çevrimdışı çalışma (service worker): ayrı bir site kopyasında (8766), sabit test verisiyle."""
-import asyncio, json, os, shutil, subprocess, sys, time
+import asyncio, functools, hashlib, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 from ortak import KOK, check, bitir, tarayici
 KOPYA = os.environ['GK_SW_KOPYA']
 shutil.copy(os.environ['GK_SW_VERI'], os.path.join(KOPYA, 'data.json'))  # her çalıştırmada temiz başlangıç
 U = 'http://localhost:8766/index.html'
+class Pages(http.server.SimpleHTTPRequestHandler):
+    """GitHub Pages gibi: her dosyayı tarayıcıya 10 dakika saklatır, değişmediyse 304 der, ?v= dosyayı değiştirmez."""
+    def log_message(self, *a): pass
+    def do_GET(self):
+        yol = self.path.split('?')[0]; yol += 'index.html' if yol.endswith('/') else ''
+        with open(self.translate_path(yol), 'rb') as f: g = f.read()
+        e = '"' + hashlib.md5(g).hexdigest() + '"'; ayni = self.headers.get('If-None-Match') == e
+        self.send_response(304 if ayni else 200); self.send_header('ETag', e); self.send_header('Cache-Control', 'max-age=600')
+        if not ayni: self.send_header('Content-Type', self.guess_type(yol)); self.send_header('Content-Length', str(len(g)))
+        self.end_headers()
+        if not ayni: self.wfile.write(g)
+
+async def yayin(b):
+    """Uygulama yayından az önce açılmışsa: tarayıcının sakladığı eski sayfa yeni sürümün betikleriyle karışmamalı."""
+    with tempfile.TemporaryDirectory() as t:
+        kok = os.path.join(t, 's')
+        def yayinla(surum):
+            shutil.rmtree(kok, ignore_errors=True); shutil.copytree(os.environ['GK_SW_HAM'], kok); subprocess.run(['bash', os.path.join(KOK, 'scripts', 'surum.sh'), kok, surum], check=True, capture_output=True)
+        yayinla('once'); srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Pages, directory=kok)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, service_workers='allow', is_mobile=True, has_touch=True); errs = []
+        async def ac(kurulan=None):   # uygulama açılır; kurulan: bu sürümün service worker'ı yerleşene dek beklenir
+            pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
+            await pg.goto(f'http://localhost:{srv.server_port}/'); await pg.wait_for_timeout(700)   # ana ekrandaki uygulamanın adresi (index.html değil: o, kurulumda zaten tazelenir)
+            for _ in range(75):
+                if not kurulan or await pg.evaluate("async s => { const k = await caches.keys(), r = await navigator.serviceWorker.getRegistration(); return k.length === 1 && k[0] === 'gk-' + s && !!r && !!r.active && r.active.state === 'activated' && !r.installing && !r.waiting; }", kurulan): break
+                await pg.wait_for_timeout(200)
+            r = await pg.evaluate("({surum: [...new Set([...document.scripts].map(s => (s.getAttribute('src') || '').split('?v=')[1]).filter(Boolean))], ana: !!document.querySelector('main .grid')})"); await pg.close(); return r
+        a = [await ac('once'), await ac()]; yayinla('sonra')
+        ilk, ikinci = await ac('sonra'), await ac(); await ctx.set_offline(True); agsiz = await ac()
+        check('10 dakika saklatan sunucuda yeni sürüm: ilk açılış tek sürümle, eksiksiz', a == [{'surum': ['once'], 'ana': True}] * 2 and len(ilk['surum']) == 1 and ilk['ana'], (a, ilk))
+        check('... ikinci açılış yeni sürümle, eksiksiz (eski sayfa + yeni betik karışmaz)', ikinci == {'surum': ['sonra'], 'ana': True} and not errs, (ikinci, errs))
+        check('... internetsiz açılış da yeni sürümle', agsiz == {'surum': ['sonra'], 'ana': True} and not errs, (agsiz, errs))
+        await ctx.close(); srv.shutdown()
+
 async def main():
     async with async_playwright() as p:
         b = await tarayici(p)
@@ -21,7 +55,7 @@ async def main():
         keys = await pg.evaluate("caches.keys()")
         check('önbellek bu sürüme özgü (gk-test1)', keys == ['gk-test1'], keys)
         ekler = await pg.evaluate("caches.open('gk-test1').then(c => c.keys()).then(ks => ks.map(r => r.url.split('/').pop()).filter(u => u.includes('?v=')))")
-        check('stil ve 9 betik sürümleriyle önbellekte', len(ekler) == 10 and all(u.endswith('?v=test1') for u in ekler), ekler)
+        check('stil ve 10 betik sürümleriyle önbellekte', len(ekler) == 11 and all(u.endswith('?v=test1') for u in ekler), ekler)
         upd0 = await pg.inner_text('#upd')
         check('çevrimiçi: çevrimdışı yazmıyor', 'çevrimdışı' not in upd0, upd0)
         # sunucudaki liste değişiyor
@@ -67,7 +101,7 @@ async def main():
         check('yeni sürüm kuruldu, eski önbellek silindi (gk-test2)', g == {'onbellek': ['gk-test2'], 'etkin': 'activated', 'bekleyen': False}, g)
         await pg.reload(); await pg.wait_for_selector('.grid'); await pg.wait_for_timeout(500)
         src = await pg.evaluate("[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)")
-        check('sayfa yeni sürümün betikleriyle açıldı', len(src) == 9 and all(x.endswith('?v=test2') for x in src), src)
+        check('sayfa yeni sürümün betikleriyle açıldı', len(src) == 10 and all(x.endswith('?v=test2') for x in src), src)
         await ctx.set_offline(True)
         await pg.reload(); await pg.wait_for_selector('.grid', timeout=8000)
         src = await pg.evaluate("[...document.scripts].map(s => s.getAttribute('src')).filter(Boolean)")
@@ -75,6 +109,7 @@ async def main():
         check('yeni sürüm internetsiz de açılıyor ve arıyor', all(x.endswith('?v=test2') for x in src) and await pg.locator('article.card').count() > 0, src)
         await ctx.set_offline(False)
         check('sayfa hatası yok', not errs, errs)
+        await ctx.close(); await yayin(b)
         await b.close()
     bitir()
 asyncio.run(main())

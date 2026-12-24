@@ -85,6 +85,26 @@ jobs:
             jq -n "${args[@]}" '$ARGS.named' | wrangler secret bulk
           fi
 
+      # Telefon bildirimlerini imzalayan anahtar: ilk yayında bir kez üretilir, ekrana yazılmadan yüklenir ve yalnız
+      # Cloudflare'da durur. Varsa DOKUNULMAZ: değişirse kayıtlı bütün telefonların bildirimi kesilir.
+      - name: Bildirim anahtarı
+        if: steps.k.outputs.var == '1'
+        working-directory: worker
+        run: |
+          # az önce yüklenen şifreler de listede görünmüyorsa liste eksiktir: "anahtar yok" sonucu çıkarılmaz
+          if ! liste=$(wrangler secret list) || ! jq -e 'any(.[]; .name | startswith("ANAHTAR_"))' <<< "$liste" > /dev/null; then
+            echo "::warning::Gizli değerlerin listesi okunamadı; bildirim anahtarına dokunulmadı."
+          elif jq -e 'any(.[]; .name == "VAPID_ANAHTARI")' <<< "$liste" > /dev/null; then
+            echo "Bildirim anahtarı var; dokunulmadı."
+          else
+            anahtar=$(node ../scripts/vapid.mjs) || anahtar=""
+            if [[ "$anahtar" =~ ^[A-Za-z0-9_-]{87}\.[A-Za-z0-9_-]{43}$ ]] && printf '%s' "$anahtar" | wrangler secret put VAPID_ANAHTARI; then
+              echo "Bildirim anahtarı üretildi ve yüklendi."
+            else
+              echo "::warning::Bildirim anahtarı yüklenemedi; sunucu çalışır ama telefonlarda bildirim açılamaz."
+            fi
+          fi
+
       - name: Sağlık kontrolü
         if: steps.k.outputs.var == '1'
         run: |

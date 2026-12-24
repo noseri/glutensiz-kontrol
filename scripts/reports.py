@@ -25,7 +25,7 @@ import urllib.request
 from bs4 import BeautifulSoup
 
 URL = 'https://www.dogaevinizde.com/gluten-analiz-raporlari'
-UA = 'Mozilla/5.0 (compatible; GlutensizKontrol/1.0; haftalik liste kontrolu)'
+UA = 'Mozilla/5.0 (compatible; GlutensizKontrol/1.0; gunluk liste kontrolu)'
 AYLAR = {'ocak': 1, 'subat': 2, 'mart': 3, 'nisan': 4, 'mayis': 5, 'haziran': 6, 'temmuz': 7,
          'agustos': 8, 'eylul': 9, 'ekim': 10, 'kasim': 11, 'aralik': 12}
 MIN_BRANDS, MIN_REPORTS = 5, 20

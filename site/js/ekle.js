@@ -1,5 +1,5 @@
 // Glutensiz Kontrol — Bizim listemiz ekleme ve düzeltme formu, kategori seçici.
-// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → gorunum → baslat.
+// Sayfanın betikleri ortak bir kapsamda, şu sırayla çalışır: temel → cevrimdisi → kisisel → ekle → veri → liste → tepki → bildirim → gorunum → baslat.
 // ---- ekleme / düzeltme formu
 let dlg = null;
 // aramadaki metinden marka ve ürünü ayır (bilinen marka adlarıyla)

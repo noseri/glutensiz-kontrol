@@ -167,8 +167,9 @@ details.fold[open] summary::after{content:"–"}
 .venue b{display:block;font-size:14.5px}
 .venue span{font-size:13.5px;color:var(--mut)}
 .chg{font-size:14px}
-.wk{padding:14px 16px}.wk-h{margin:0 0 6px;font-size:14.5px}.wk .chg{margin:0;padding-left:0;list-style:none}.wk .chg li{margin:5px 0;line-height:1.45}.wk .cn{color:var(--mut);font-size:12.5px}.wk .more{margin:8px 0 0;font-size:12.5px;color:var(--mut)}
-.chg li{margin:3px 0}
+.wk{padding:14px 16px}.wk-h{margin:0 0 6px;font-size:14.5px}.wk .chg{margin:0;padding-left:0;list-style:none}.wk .chg li,.fbody .chg li{margin:5px 0;line-height:1.45}.chg .cn{color:var(--mut);font-size:12.5px}
+.chg li{margin:3px 0;overflow-wrap:anywhere}
+.wk .chg li{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}   /* özet: çok uzun satır ekranı kaplamasın */
 .loading{padding:40px 0;color:var(--mut);text-align:center;min-height:100vh}
 .moved{margin:2px 0 12px}
 .sig{margin:8px 0 calc(80px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:var(--mut);letter-spacing:.01em}
@@ -431,3 +432,23 @@ details.chd-more[open] summary::before{content:"–"}
 .dkw{color:var(--no);font-weight:700}
 .vn-src .src{margin-top:0}
 @media (prefers-contrast:more){.src.s-chd{border-color:var(--chd)}.cx{outline:1px solid var(--no)}}
+
+/* ---- Değişenler ekranı: gün gün kartlar; satırda işaret (çıkarıldı, değişti, eklendi), metin, altında kaynak ve kategori.
+   İşaretler renksiz: karar değil, haber; metnin kendi şartı ve gluten uyarısı kartlardaki gibi görünür */
+.chg s,.dg s{color:var(--mut)}
+.fbody .chg{margin:.5em 0 1em;padding:0;list-style:none}
+.dg-g{padding:13px 16px 5px;font-size:12.5px;font-weight:700;color:var(--mut)}
+ul.ls + .dg-g{border-top:1px solid var(--line)}
+.dg{display:flex;align-items:flex-start;gap:12px;width:100%;padding:10px 16px 11px;border:0;background:none;font:inherit;color:inherit;text-align:left}
+li + li > .dg{border-top:1px solid var(--line)}
+button.dg{cursor:pointer;-webkit-tap-highlight-color:transparent}button.dg:active{background:var(--soft)}
+.dg .mk{flex:none;margin-top:0}
+.dg-m{flex:1}.dg .tx{display:block}
+.dg-a{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:12.5px;line-height:1.35;color:var(--mut)}.dg-a .src{flex:none;margin-top:0}
+.dg-n{font-weight:600;text-align:right}.dg-y{color:var(--one);font-weight:600}
+/* ---- bildirimler: sorma kartı ve "Bildirimler" bölümü */
+#bldK .card{animation:none}
+.bld .dot{background:var(--soft);color:var(--ink)}.bld .vt{text-wrap:balance}
+.bld .acts{justify-content:flex-start}.card.bld .acts{padding:0 16px 16px}.card.bld .err{padding:0 16px 12px}
+.fbody.bld .acts{margin-top:12px}.fbody.bld .acts:empty{display:none}
+.bld [aria-disabled=true]{opacity:.55;cursor:default}

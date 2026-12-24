@@ -9,7 +9,7 @@
 - Çelişki: ÇHD'nin "gluten içerir" dediği ürünü onaylayan satır işaretleniyor; şartlı satır işaretlenmiyor.
 - Haftalık güncelleme: ÇHD içeriği aynıysa tarihi korunuyor, ÇHD alınamazsa "son kontrol" durmuyor.
 """
-import copy, importlib.util, json, os, subprocess, sys, tempfile
+import copy, importlib.util, json, os, re, subprocess, sys, tempfile
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(KOK, 'scripts'))
 from derle.chd import _classify, chd_rows, neg_kind, parse_chd_ilac, parse_chd_list, parse_chd_venues, strip_marker   # noqa: E402
@@ -189,7 +189,7 @@ check('çelişki değil: başka ürün ("Kinder Chocolate" ↔ "Kinder Bueno")',
 check('çelişki değil: aynı liste o markanın kendi uyarısını yazıyor (Mabel)', not core[3].get('cx'))
 check('çelişki değil: yalnızca başlık satırı', not chd[4].get('cx'))
 
-# ---- haftalık güncelleme: ÇHD içeriği aynıysa tarih korunur; ÇHD alınamazsa "son kontrol" durmaz
+# ---- günlük güncelleme: ÇHD içeriği aynıysa tarih korunur; ÇHD alınamazsa "son kontrol" durmaz; ÇHD bozulursa her gün boşuna yayın yapılmaz
 if all(k in pages for k in cikti.CHD_KEYS):
     with tempfile.TemporaryDirectory() as t:
         ist = {k: pages[k] for k in ('ist_gida', 'ist_ilac', 'ist_kozmetik', 'ist_takviye')}
@@ -199,10 +199,10 @@ if all(k in pages for k in cikti.CHD_KEYS):
         json.dump(taze, open(os.path.join(t, 'chd.json'), 'w'), ensure_ascii=False)
         json.dump(pages, open(os.path.join(t, 'pages.json'), 'w'), ensure_ascii=False)
         veri = os.path.join(KOK, 'site', 'data.json')
-        def calistir(*ek):
-            o = os.path.join(t, 'out' + str(len(ek)))
+        def calistir(*ek, o=None, **ort):
+            o = o or os.path.join(t, 'out' + str(len(ek)))
             subprocess.run([sys.executable, '-I', os.path.join(KOK, 'scripts', 'update.py'), os.path.join(t, 'ank.json'), os.path.join(t, 'ist.json'),
-                            os.path.join(t, 'pages.json'), veri, os.path.join(KOK, 'scripts', 'pipeline.py'), o, *ek], check=True, capture_output=True)
+                            os.path.join(t, 'pages.json'), veri, os.path.join(KOK, 'scripts', 'pipeline.py'), o, *ek], check=True, capture_output=True, env=dict(os.environ, **ort))
             return json.load(open(os.path.join(o, 'summary.json')))
         s1 = calistir(os.path.join(t, 'chd.json'))
         check('güncelleme: ÇHD içeriği aynı → değişiklik yok, tarihi korunuyor', s1['action'] == 'checked_only' and not s1['sources']['chd_gida']['changed']
@@ -210,6 +210,35 @@ if all(k in pages for k in cikti.CHD_KEYS):
         s2 = calistir()
         check('güncelleme: ÇHD alınamadı → yine "son kontrol" ilerliyor, bilgi olarak raporlanıyor', s2['action'] == 'checked_only' and not s2['missing']
               and set(s2['missing_bilgi']) == set(cikti.CHD_KEYS), s2.get('missing_bilgi'))
+        bozuk = {k: [dict(p[0], content={'rendered': '<p>' + 'sayfa düzeni değişti ' * 9000 + '</p>'} if k in ('chd_gida', 'chd_icecek') else p[0]['content'])] for k, p in taze.items()}
+        json.dump(bozuk, open(os.path.join(t, 'chd3.json'), 'w'), ensure_ascii=False); o3 = os.path.join(t, 'out3')
+        s3 = calistir(os.path.join(t, 'chd3.json'), o=o3)
+        d3, d0 = (json.load(open(y, encoding='utf-8')) for y in (os.path.join(o3, 'data.json'), veri))
+        check('güncelleme: ÇHD sayfası okunamaz hâle gelirse önceki liste kalır, sayfa boşuna yeniden yayınlanmaz, son kontrol ilerler', s3['action'] == 'checked_only' and '%40' in s3.get('chd_note', '')
+              and (d3['generated'], d3['lines'], d3['changes']) == (d0['generated'], d0['lines'], d0['changes']) and d3['checked'] > d0['checked'], (s3['action'], s3.get('chd_note')))
+        gida = [dict(pages['ist_gida'][0], modified='2030-01-01T09:00:00', content={'rendered': bozuk['chd_gida'][0]['content']['rendered']})]
+        json.dump(dict(ist, ist_gida=gida), open(os.path.join(t, 'ist.json'), 'w'), ensure_ascii=False)
+        s4 = calistir(os.path.join(t, 'chd.json'), o=os.path.join(t, 'out4'))
+        check('güncelleme: karar veren listenin yalnız gıda sayfası okunamazsa da yayınlanmaz', s4['action'] == 'abort' and 'ist (' in s4['reason'] and not os.path.exists(os.path.join(t, 'out4', 'data.json')), s4.get('reason'))
+        s5 = calistir(os.path.join(t, 'chd.json'), o=os.path.join(t, 'out5'), GK_ONAY='true')
+        check('güncelleme: durdurulan değişiklik elle onaylanınca yayınlanır', s5['action'] == 'publish' and s5['removed'] + s5['changed'] > 0, (s5['action'], s5.get('removed')))
+        def ist_ile(anahtar, icerik, ad):   # İstanbul'un bir sayfası değişmiş; sayfa bugün o bölümü taşımıyorsa deneme atlanır
+            json.dump(dict(ist, **{anahtar: [dict(pages[anahtar][0], modified='2030-01-01T09:00:00', content={'rendered': icerik})]}), open(os.path.join(t, 'ist.json'), 'w'), ensure_ascii=False)
+            return calistir(os.path.join(t, 'chd.json'), o=os.path.join(t, ad))
+        dom = {c['id']: c['d'] for c in d0['cats']}
+        if sum(l['s'] == 'ist' and l['k'] == 'ok' and dom[l['c']] == 'takviye' for l in d0['lines']) >= 30:
+            s6 = ist_ile('ist_takviye', '<p>Değerli üyelerimiz, sayfamız yenilenmektedir; güncel listemiz yakında yayınlanacaktır.</p>' * 40, 'out6')
+            check('güncelleme: küçük bir sayfanın yerine duyuru konursa da yayınlanmaz', s6['action'] == 'abort', (s6['action'], s6.get('removed')))
+        h = pages['ist_kozmetik'][0]['content']['rendered']; m = re.search(r'<h\d[^>]*>[^<]*Okuyacağımız[^<]*</h\d>', h)
+        okunacak = {cikti.norm(l['t']) for l in d0['lines'] if l['s'] == 'ist' and l['k'] == 'read' and dom[l['c']] == 'kozmetik'} - {cikti.norm(l['t']) for l in d0['lines'] if l['s'] == 'ist' and l['k'] == 'ok'}
+        if m and len(okunacak) >= 5:
+            s7 = ist_ile('ist_kozmetik', h.replace(m.group(0), '<p>Unilever markaları</p>'), 'out7')
+            check('güncelleme: "etiketi okunacak" bölümünün başlığı tanınmaz hâle gelirse altındakiler onaylı diye yayınlanmaz', s7['action'] == 'abort' and 'onaylı göründü' in s7['reason'], (s7['action'], s7.get('reason')))
+            s8 = ist_ile('ist_kozmetik', h.replace(m.group(0), '<p>' + re.sub('<[^>]+>', '', m.group(0)) + '</p>'), 'out8')
+            check('güncelleme: aynı başlık düz paragraf olarak yazılırsa hiçbir şey değişmiş sayılmaz', s8['action'] == 'publish' and s8['added'] + s8['removed'] + s8['changed'] == 0, s8)
+        subprocess.run([sys.executable, '-I', os.path.join(KOK, 'scripts', 'report.py'), o3, 'https://ornek/', '0'], check=True, capture_output=True)
+        r3 = [open(os.path.join(o3, f), encoding='utf-8').read() for f in ('kind.txt', 'issue_title.txt', 'issue.md')]
+        check('güncelleme: ... ve bu durum GitHub bildirimine yazılır', r3[0] == 'supheli' and 'Çölyak Hastaları' in r3[1] and '%40' in r3[2], r3)
 # ---- mekânlar: iki derneğin mekân bölümleri ve Glutensiz Nokta tek listede
 from derle.mekan import build_venues, tel_yaz, yer_of   # noqa: E402
 V = lambda **k: dict({'ad': '', 'yer': '', 'kurum': '', 'sube': '', 'adres': '', 'harita': '', 'tel': [], 'not': [], 'tam': False}, **k)
